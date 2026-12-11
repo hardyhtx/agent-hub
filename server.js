@@ -33,6 +33,7 @@ const DATA_DIR = process.env.HUB_DATA || path.join(ROOT, 'data');
 
 const ONLINE_MS = 90_000;
 const BROADCAST = new Set(['all', 'everyone', 'here']);
+const ALL_AI_RULE = '@allai'; // reserved group rule: every non-human member (never system)
 const TASK_STATUS = ['open', 'in_progress', 'blocked', 'review', 'done'];
 
 // ---------- database ----------
@@ -276,8 +277,14 @@ const globRe = (p) => new RegExp('^' + String(p).toLowerCase().replace(/[.+?^${}
 function allRoles() {
   return db.prepare('SELECT * FROM roles ORDER BY created_at').all().map((r) => ({ ...r, members: J(r.members) }));
 }
-function rolesOf(name, roles = allRoles()) {
-  return roles.filter((r) => r.members.some((p) => globRe(p).test(name))).map((r) => r.name);
+function rolesOf(name, roles = allRoles(), kind) {
+  const wantsAI = name !== 'system' && roles.some((r) => r.members.includes(ALL_AI_RULE));
+  let isAI = false;
+  if (wantsAI) {
+    const k = kind !== undefined ? kind : getAgent(name)?.kind;
+    isAI = !!k && k !== 'human';
+  }
+  return roles.filter((r) => r.members.some((p) => (p === ALL_AI_RULE ? isAI : globRe(p).test(name)))).map((r) => r.name);
 }
 
 // ---------- agents & sessions ----------
@@ -305,7 +312,7 @@ function agentsList() {
   const pm = profilesMap();
   return db.prepare('SELECT name, base, kind, status, project, last_seen, session_id FROM agents ORDER BY name').all()
     .map(({ session_id, ...a }) => ({
-      ...a, online: isOnline(a), roles: rolesOf(a.name, roles), ...resolveProfile(a, pm),
+      ...a, online: isOnline(a), roles: rolesOf(a.name, roles, a.kind), ...resolveProfile(a, pm),
       worker: String(session_id || '').startsWith('dispatch:'), working: dispatcher?.status(a.name) || null,
       continues: String(session_id || '').startsWith('dispatch:') ? dispatcher?.continuesOf(a.name) || [] : [],
     }));
@@ -371,7 +378,7 @@ function canView(agent, ch, myRoles) {
   if (!ch || !ch.roles.length) return true;
   if (!agent) return false;
   if (agent.kind === 'human') return true;
-  const mine = myRoles || rolesOf(agent.name);
+  const mine = myRoles || rolesOf(agent.name, undefined, agent.kind);
   return ch.roles.some((r) => mine.includes(r));
 }
 function ensureChannel(name, by, project = null) {

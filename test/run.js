@@ -15,7 +15,7 @@ const run = (file) => new Promise((resolve) => {
 });
 let code = 0;
 try {
-  for (const file of ['smoke.js', 'dispatch.js']) {
+  for (const file of ['smoke.js', 'dispatch.js', 'all-ai-role.js']) {
     code = await run(file);
     if (code) break;
   }

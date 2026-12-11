@@ -40,6 +40,7 @@ function needsAdmin(path) {
   return false;
 }
 const BROADCAST = new Set(['all', 'everyone', 'here']);
+const ALL_AI_RULE = '@allai'; // server-reserved working-group rule: every non-human member
 const FIXED_CH = new Set(['general', '日程']); // can't be deleted or archived
 const SCHED_CH = '日程';
 const enc = encodeURIComponent;
@@ -385,13 +386,14 @@ function renderRoster() {
 function openRolePanel(name) {
   const r = state.roles.find((x) => x.name === name); if (!r) return editRoles();
   const members = roleMembers(name).sort((x, y) => ST_ORDER[stOf(x)] - ST_ORDER[stOf(y)] || x.name.localeCompare(y.name));
+  const allAI = (r.members || []).includes(ALL_AI_RULE);
   const list = members.map((a) => {
     const st = stOf(a), auto = !(r.members || []).includes(a.name);
     return `<button type="button" class="rp-member" data-role-member="${esc(a.name)}" title="打开 ${esc(a.name)} 的成员卡">${avatarHtml(a.name, '', { st })}<span class="rp-text"><b>${esc(a.name)}</b><small>${esc(labelOf(a))}${a.worker ? ' · 派员工' : ''}${auto ? ' · 自动加入' : ' · 直接加入'}</small></span><span class="rp-state">${esc(ST_LABEL[st])}</span></button>`;
   }).join('');
   openForm({
     title: `分组：@${r.name}（${members.length} 人）`, okText: '编辑分组', cancelText: '关闭',
-    fields: [{ key: 'members', type: 'html', html: `<small class="faint">这里是实际生效的成员，包含自动加入规则匹配到的人。点成员可打开成员卡。</small><div class="rp-list">${list || '<div class="rp-empty">这个分组还没有成员。点下方「编辑分组」添加成员或自动加入规则。</div>'}</div>` }],
+    fields: [{ key: 'members', type: 'html', html: `<small class="faint">这里是实际生效的成员，包含自动加入规则匹配到的人。${allAI ? '<span class="rp-rule">allAI · 所有 AI 自动加入</span>' : ''}点成员可打开成员卡。</small><div class="rp-list">${list || '<div class="rp-empty">这个分组还没有成员。点下方「编辑分组」添加成员或自动加入规则。</div>'}</div>` }],
     onSubmit: async () => editRole(name, 'panel'),
   });
   $('#dlgform .rp-list').onclick = (e) => {
@@ -1634,7 +1636,7 @@ function editChannel(name, projectDefault) {
 function editRoles() {
   openForm({
     title: '🏷 分组', okText: '关闭', cancelText: '',
-    fields: [{ key: 'list', type: 'html', html: `<small class="faint">用 @分组 一次通知整组；对话和项目也可以只开放给某些分组看。</small><div class="wlist" style="margin-top:8px">${state.roles.map((r) => `<div class="wrow" data-role="${esc(r.name)}"><i style="width:12px;height:12px;border-radius:50%;background:${r.color}"></i><div class="wt">@${esc(r.name)}<small>${roleMembers(r.name).length} 人</small></div><span>›</span></div>`).join('') || '<span class="faint" style="padding:6px">还没有分组，例如 frontend、backend、reviewer。</span>'}<button type="button" class="wadd" data-addrole>＋ 新增分组</button></div>` }],
+    fields: [{ key: 'list', type: 'html', html: `<small class="faint">用 @分组 一次通知整组；对话和项目也可以只开放给某些分组看。</small><div class="wlist" style="margin-top:8px">${state.roles.map((r) => `<div class="wrow" data-role="${esc(r.name)}"><i style="width:12px;height:12px;border-radius:50%;background:${r.color}"></i><div class="wt">@${esc(r.name)}<small>${roleMembers(r.name).length} 人${(r.members || []).includes(ALL_AI_RULE) ? ' · allAI' : ''}</small></div><span>›</span></div>`).join('') || '<span class="faint" style="padding:6px">还没有分组，例如 frontend、backend、reviewer。</span>'}<button type="button" class="wadd" data-addrole>＋ 新增分组</button></div>` }],
     onSubmit: async () => {},
   });
   $('#dlgcancel').style.display = 'none';
@@ -1643,20 +1645,24 @@ function editRoles() {
 function editRole(name, back = 'roles') {
   const r = name ? state.roles.find((x) => x.name === name) : null;
   const known = agentOptions().map((o) => o.value);
-  const patterns = (r?.members || []).filter((m) => !known.includes(m));
+  const patterns = (r?.members || []).filter((m) => m !== ALL_AI_RULE && !known.includes(m));
   openForm({
     title: r ? `分组：@${r.name}` : '新增分组', deletable: !!r,
     fields: [
       { key: 'name', label: '名称', hint: '用 @名称 就能通知整组', value: r?.name, placeholder: '例如 frontend' },
       { key: 'color', label: '颜色', type: 'color', value: r?.color || PALETTE[state.roles.length % PALETTE.length] },
       { key: 'members', label: '成员', type: 'checks', options: agentOptions(), value: r?.members || [], empty: '还没有成员' },
-      { key: 'patterns', label: '自动加入规则', hint: '一行一个，可以用 *，例如 claude* 代表所有 Claude 对话（包含之后新开的）', type: 'textarea', rows: 2, value: patterns.join('\n'), placeholder: 'codex*' },
+      { key: 'all_ai', label: '所有 AI 成员（allAI）', type: 'checkbox', value: (r?.members || []).includes(ALL_AI_RULE), hint: '自动包含现在和以后所有非人类成员；不含人类' },
+      { key: 'patterns', label: '自动加入规则', hint: '一行一个，按员工名称匹配（不看类型）；* 代表任意字符，例如 claude* = 名字以 claude 开头', type: 'textarea', rows: 2, value: patterns.join('\n'), placeholder: 'codex*' },
     ],
     onSubmit: async (v) => {
       if (v.__delete) await api('POST', '/api/roles/delete', { name: r.name });
       else {
         if (!norm(v.name)) throw new Error('请输入名称');
-        await api('POST', '/api/roles', { name: v.name, old_name: r?.name, color: v.color, members: [...v.members, ...v.patterns.split('\n')] });
+        const lines = v.patterns.split('\n').map((m) => m.trim()).filter(Boolean);
+        const allAI = v.all_ai || lines.some((m) => /^@?allai$/i.test(m));
+        const members = [...v.members, ...(allAI ? [ALL_AI_RULE] : []), ...lines.filter((m) => !/^@?allai$/i.test(m))];
+        await api('POST', '/api/roles', { name: v.name, old_name: r?.name, color: v.color, members });
       }
       setTimeout(back === 'panel' ? () => openRolePanel(v.__delete ? '' : norm(v.name)) : editRoles, 60);
     },

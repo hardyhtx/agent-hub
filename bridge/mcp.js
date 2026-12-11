@@ -19,6 +19,7 @@ const SESSION = process.env.HUB_SESSION || randomUUID();
 const WORKER = process.env.HUB_WORKER === '1';
 const MAX_WAIT = Number(process.env.HUB_MAX_WAIT || 50); // keep under the client's tool timeout (Codex default: 60s)
 const CWDS = [...new Set([process.env.HUB_CWD, process.env.CLAUDE_PROJECT_DIR, process.env.PWD, process.env.INIT_CWD, process.cwd()].filter(Boolean))];
+const ALL_AI_RULE = '@allai'; // server-reserved group rule: every non-human member
 
 let me = BASE;          // name assigned by the hub (may become claude-2, or whatever set_name picks)
 let project = null;     // current project info
@@ -188,7 +189,7 @@ const tools = [
     } },
   { name: 'list_roles', description: '列出分组和成员，可以用 @分组 一次通知整组。',
     inputSchema: { type: 'object', properties: {} },
-    run: async () => (await api('GET', '/api/roles')).map((r) => `@${r.name}：${r.members.join('、') || '(无成员)'}`).join('\n') || '(还没有分组)' },
+    run: async () => (await api('GET', '/api/roles')).map((r) => `@${r.name}：${r.members.map((m) => (m === ALL_AI_RULE ? 'allAI（所有 AI）' : m)).join('、') || '(无成员)'}`).join('\n') || '(还没有分组)' },
   { name: 'set_status', description: '设置你的状态文字（例如「正在重构 auth 模组」），其他成员看得到。',
     inputSchema: { type: 'object', required: ['status'], properties: { status: { type: 'string' } } },
     run: async (a) => { await heartbeat(a.status); return '状态已更新'; } },

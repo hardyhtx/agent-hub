@@ -537,6 +537,7 @@ dialog .err { color: var(--danger); font-size: 13px; min-height: 1em; }
 .wadd { border: 1.5px dashed color-mix(in srgb, var(--ink3) 45%, transparent); color: var(--ink2); border-radius: 9px; padding: 6px; }
 .wadd:hover { color: var(--ink); }
 .rp-list { display: flex; flex-direction: column; gap: 4px; max-height: min(420px, 55vh); overflow-y: auto; background: var(--sunk); border-radius: 12px; padding: 6px; }
+.rp-rule { display: inline-flex; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--accs); color: var(--acci); font-weight: 650; font-size: 11px; line-height: 20px; }
 .rp-member { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 8px; border-radius: 9px; color: var(--ink); text-align: left; }
 .rp-member:hover, .rp-member:focus-visible { background: var(--hover2); outline: none; }
 .rp-text { flex: 1; min-width: 0; }
