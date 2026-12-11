@@ -332,30 +332,79 @@ $('#brand').onclick = () => window.office?.fit();
 
 // ---------- team roster ----------
 const ST_LABEL = { work: '工作中', call: '找你', idle: '在线', sleep: '休息', off: '不在' };
+const ST_ORDER = { work: 0, call: 1, idle: 2, sleep: 3, off: 4 };
+const roleMembers = (name) => people().filter((a) => a.roles?.includes(name));
+function rosterFoldDefault(key) {
+  if (key.startsWith('role:')) return true; // a named group starts folded, so the roster stays readable
+  if (key === 'sec:offline') return store.get('hub.showOff', '1') !== '1'; // keep the old "hide offline" preference
+  return false;
+}
+function isRosterFolded(key) {
+  const saved = store.json('hub.rfold', {});
+  return saved && typeof saved === 'object' && Object.prototype.hasOwnProperty.call(saved, key) ? !!saved[key] : rosterFoldDefault(key);
+}
+function setRosterFolded(key, folded) {
+  const saved = store.json('hub.rfold', {});
+  const next = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  next[key] = folded;
+  store.set('hub.rfold', JSON.stringify(next));
+}
+function toggleRosterFold(key) { setRosterFolded(key, !isRosterFolded(key)); renderRoster(); }
+function rosterHead(key, label, count, { role = null, top = false } = {}) {
+  const folded = isRosterFolded(key);
+  return `<div class="rsec${top ? ' rtop' : ''}${role ? ' rgroup' : ''}${folded ? ' folded' : ''}"><button type="button" class="rfold" data-rfold="${esc(key)}" title="${folded ? '展开' : '收起'}${esc(label)}" aria-label="${folded ? '展开' : '收起'}${esc(label)}" aria-expanded="${!folded}">${CHEV}</button>${role ? `<button type="button" class="rseclabel group" data-role-open="${esc(role.name)}" title="查看并编辑 @${esc(role.name)}"><i style="background:${esc(role.color)}"></i><span>@${esc(role.name)}</span></button>` : `<button type="button" class="rseclabel" data-rfold="${esc(key)}"><span>${esc(label)}</span></button>`}<span class="rnum">${esc(count)}</span>${role ? `<button type="button" class="rfold redit" data-role-edit="${esc(role.name)}" title="编辑 @${esc(role.name)}">✎</button>` : ''}</div>`;
+}
+function rosterMember(a, st, ask, role) {
+  const w = workerOf(a.name);
+  const auto = !!role && !(role.members || []).includes(a.name);
+  const tags = `${a.label && a.label !== a.name ? `<span class="tag">${esc(a.label)}</span>` : ''}${a.name === me ? '<span class="tag">你</span>' : ''}${isTemp(a) ? '<span class="tag">临时</span>' : ''}${a.worker ? '<span title="派员工：被 @ 时自动在背景开工">🤖</span>' : ''}${auto ? '<span class="tag" title="符合这个分组的自动加入规则">自动</span>' : ''}`;
+  const dim = hlFilter && hlFilter !== 'call' && (st !== hlFilter || (hlFilter === 'idle' && a.kind === 'human'));
+  return `<div class="mem${cardName === a.name ? ' sel' : ''}${dim ? ' dim' : ''}" data-member="${esc(a.name)}" title="${esc(a.name)}${w && !w.enabled ? '（派员工停用中）' : ''}">${avatarHtml(a.name, '', { st, ic: st === 'sleep' ? '💤' : st === 'call' ? '📣' : '' })}<div><div class="nm"><span class="x">${esc(a.name)}</span>${tags}</div><div class="ac ${st}">${activityHtml(a, st, ask)}</div></div></div>`;
+}
 function renderRoster() {
   if (isVisitorUser()) { rosterForVisitor(); return; }
   const ask = asks(), ps = people();
   $('#edgeL').classList.toggle('alert', ask.size > 0); // the hidden team list's edge lights up when someone is calling you
-  const groups = { work: [], call: [], idle: [], sleep: [], off: [] };
-  for (const a of ps) groups[stOf(a, ask)].push(a);
-  const showOff = store.get('hub.showOff', '1') === '1';
-  let html = '';
-  for (const k of ['work', 'call', 'idle', 'sleep', 'off']) {
-    const list = groups[k].sort((x, y) => (x.kind === 'human') - (y.kind === 'human') || x.name.localeCompare(y.name));
-    if (!list.length) continue;
-    html += `<div class="rsec">${ST_LABEL[k]} ${list.length}${k === 'off' && !showOff ? '（已收起）' : ''}</div>`;
-    if (k === 'off' && !showOff) continue;
-    html += list.map((a) => {
-      const w = workerOf(a.name);
-      const tags = `${a.label && a.label !== a.name ? `<span class="tag">${esc(a.label)}</span>` : ''}${a.name === me ? '<span class="tag">你</span>' : ''}${isTemp(a) ? '<span class="tag">临时</span>' : ''}${a.worker ? '<span title="派员工：被 @ 时自动在背景开工">🤖</span>' : ''}`;
-      const dim = hlFilter && hlFilter !== 'call' && (k !== hlFilter || (hlFilter === 'idle' && a.kind === 'human'));
-      return `<div class="mem${cardName === a.name ? ' sel' : ''}${dim ? ' dim' : ''}" data-member="${esc(a.name)}" title="${esc(a.name)}${w && !w.enabled ? '（派员工停用中）' : ''}">${avatarHtml(a.name, '', { st: k, ic: k === 'sleep' ? '💤' : k === 'call' ? '📣' : '' })}<div><div class="nm"><span class="x">${esc(a.name)}</span>${tags}</div><div class="ac ${k}">${activityHtml(a, k, ask)}</div></div></div>`;
-    }).join('');
+  const online = ps.filter((a) => stOf(a, ask) !== 'off').sort((x, y) => ST_ORDER[stOf(x, ask)] - ST_ORDER[stOf(y, ask)] || (x.kind === 'human') - (y.kind === 'human') || x.name.localeCompare(y.name));
+  const offline = ps.filter((a) => stOf(a, ask) === 'off').sort((x, y) => (x.kind === 'human') - (y.kind === 'human') || x.name.localeCompare(y.name));
+  let html = rosterHead('sec:online', '在线', online.length, { top: true });
+  if (!isRosterFolded('sec:online')) html += online.map((a) => rosterMember(a, stOf(a, ask), ask)).join('');
+  html += rosterHead('sec:offline', '不在', offline.length, { top: true });
+  if (!isRosterFolded('sec:offline')) html += offline.map((a) => rosterMember(a, 'off', ask)).join('');
+  html += rosterHead('sec:groups', '分组', `${state.roles.length} 组`, { top: true });
+  if (!isRosterFolded('sec:groups')) {
+    html += state.roles.map((r) => {
+      const key = 'role:' + r.name;
+      const list = roleMembers(r.name).sort((x, y) => ST_ORDER[stOf(x, ask)] - ST_ORDER[stOf(y, ask)] || (x.kind === 'human') - (y.kind === 'human') || x.name.localeCompare(y.name));
+      return rosterHead(key, '@' + r.name, list.length, { role: r }) + (isRosterFolded(key) ? '' : (list.length ? list.map((a) => rosterMember(a, stOf(a, ask), ask, r)).join('') : '<div class="rempty">这个分组还没有成员</div>'));
+    }).join('') || '<div class="rempty">还没有分组。从团队菜单 → 分组里新增。</div>';
   }
   $('#rlist').innerHTML = html || '<div class="nempty">还没有成员</div>';
   $('#rcount').textContent = `${ps.length} 人 · ${ps.filter((a) => a.online).length} 在线`;
 }
-$('#rlist').onclick = (e) => { const m = e.target.closest('[data-member]'); if (m) openMember(m.dataset.member, { locate: true }); };
+function openRolePanel(name) {
+  const r = state.roles.find((x) => x.name === name); if (!r) return editRoles();
+  const members = roleMembers(name).sort((x, y) => ST_ORDER[stOf(x)] - ST_ORDER[stOf(y)] || x.name.localeCompare(y.name));
+  const list = members.map((a) => {
+    const st = stOf(a), auto = !(r.members || []).includes(a.name);
+    return `<button type="button" class="rp-member" data-role-member="${esc(a.name)}" title="打开 ${esc(a.name)} 的成员卡">${avatarHtml(a.name, '', { st })}<span class="rp-text"><b>${esc(a.name)}</b><small>${esc(labelOf(a))}${a.worker ? ' · 派员工' : ''}${auto ? ' · 自动加入' : ' · 直接加入'}</small></span><span class="rp-state">${esc(ST_LABEL[st])}</span></button>`;
+  }).join('');
+  openForm({
+    title: `分组：@${r.name}（${members.length} 人）`, okText: '编辑分组', cancelText: '关闭',
+    fields: [{ key: 'members', type: 'html', html: `<small class="faint">这里是实际生效的成员，包含自动加入规则匹配到的人。点成员可打开成员卡。</small><div class="rp-list">${list || '<div class="rp-empty">这个分组还没有成员。点下方「编辑分组」添加成员或自动加入规则。</div>'}</div>` }],
+    onSubmit: async () => editRole(name, 'panel'),
+  });
+  $('#dlgform .rp-list').onclick = (e) => {
+    const m = e.target.closest('[data-role-member]'); if (!m) return;
+    closeForm(); openMember(m.dataset.roleMember, { locate: true });
+  };
+}
+$('#rlist').onclick = (e) => {
+  const fold = e.target.closest('[data-rfold]'); if (fold) return toggleRosterFold(fold.dataset.rfold);
+  const edit = e.target.closest('[data-role-edit]'); if (edit) return editRole(edit.dataset.roleEdit, 'panel');
+  const role = e.target.closest('[data-role-open]'); if (role) return openRolePanel(role.dataset.roleOpen);
+  const m = e.target.closest('[data-member]'); if (m) openMember(m.dataset.member, { locate: true });
+};
 $('#rlist').onmouseover = (e) => { const n = e.target.closest('[data-member]')?.dataset.member || null; if (n !== hoverName) { hoverName = n; if (!hlFilter) applyHighlight(); } };
 $('#rlist').onmouseleave = () => { hoverName = null; if (!hlFilter) applyHighlight(); };
 function setRosterMini(on) {
@@ -365,10 +414,10 @@ function setRosterMini(on) {
 }
 $('#rmini').onclick = () => setRosterMini(!$('#roster').classList.contains('mini'));
 $('#rmenu').onclick = (e) => {
-  const r = e.currentTarget.getBoundingClientRect(), off = store.get('hub.showOff', '1') === '1';
+  const r = e.currentTarget.getBoundingClientRect(), offFolded = isRosterFolded('sec:offline');
   openCtx(r.left, r.bottom + 6, '团队', [
     { icon: '🏷', label: '分组', hint: `${state.roles.length} 个`, run: editRoles },
-    { icon: '🌙', label: '显示不在的成员', chk: off, run: () => { store.set('hub.showOff', off ? '0' : '1'); renderRoster(); } },
+    { icon: '🌙', label: '显示不在的成员', chk: !offFolded, run: () => { setRosterFolded('sec:offline', !offFolded); renderRoster(); } },
     ahItems()[0],
     '-',
     { icon: '🪑', label: '调整座位', run: () => toggleSeats(true) },
@@ -1585,13 +1634,13 @@ function editChannel(name, projectDefault) {
 function editRoles() {
   openForm({
     title: '🏷 分组', okText: '关闭', cancelText: '',
-    fields: [{ key: 'list', type: 'html', html: `<small class="faint">用 @分组 一次通知整组；对话和项目也可以只开放给某些分组看。</small><div class="wlist" style="margin-top:8px">${state.roles.map((r) => `<div class="wrow" data-role="${esc(r.name)}"><i style="width:12px;height:12px;border-radius:50%;background:${r.color}"></i><div class="wt">@${esc(r.name)}<small>${state.agents.filter((a) => a.roles.includes(r.name)).length} 人</small></div><span>›</span></div>`).join('') || '<span class="faint" style="padding:6px">还没有分组，例如 frontend、backend、reviewer。</span>'}<button type="button" class="wadd" data-addrole>＋ 新增分组</button></div>` }],
+    fields: [{ key: 'list', type: 'html', html: `<small class="faint">用 @分组 一次通知整组；对话和项目也可以只开放给某些分组看。</small><div class="wlist" style="margin-top:8px">${state.roles.map((r) => `<div class="wrow" data-role="${esc(r.name)}"><i style="width:12px;height:12px;border-radius:50%;background:${r.color}"></i><div class="wt">@${esc(r.name)}<small>${roleMembers(r.name).length} 人</small></div><span>›</span></div>`).join('') || '<span class="faint" style="padding:6px">还没有分组，例如 frontend、backend、reviewer。</span>'}<button type="button" class="wadd" data-addrole>＋ 新增分组</button></div>` }],
     onSubmit: async () => {},
   });
   $('#dlgcancel').style.display = 'none';
   $('#dlgform .wlist').onclick = (e) => { const r = e.target.closest('[data-role]'); if (r) return editRole(r.dataset.role); if (e.target.closest('[data-addrole]')) editRole(null); };
 }
-function editRole(name) {
+function editRole(name, back = 'roles') {
   const r = name ? state.roles.find((x) => x.name === name) : null;
   const known = agentOptions().map((o) => o.value);
   const patterns = (r?.members || []).filter((m) => !known.includes(m));
@@ -1609,7 +1658,7 @@ function editRole(name) {
         if (!norm(v.name)) throw new Error('请输入名称');
         await api('POST', '/api/roles', { name: v.name, old_name: r?.name, color: v.color, members: [...v.members, ...v.patterns.split('\n')] });
       }
-      setTimeout(editRoles, 60);
+      setTimeout(back === 'panel' ? () => openRolePanel(v.__delete ? '' : norm(v.name)) : editRoles, 60);
     },
   });
 }

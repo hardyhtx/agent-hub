@@ -129,7 +129,23 @@ button.ptag:hover { filter: brightness(.95); }
 .phead h3 { margin: 0; font-size: 15px; white-space: nowrap; }
 .phead .n { font-size: 12px; color: var(--ink3); white-space: nowrap; }
 .rlist { overflow-y: auto; overflow-x: hidden; padding: 0 8px 10px; flex: 1; }
-.rsec { font-size: 11px; font-weight: 700; color: var(--ink3); letter-spacing: .06em; padding: 10px 8px 4px; white-space: nowrap; }
+.rsec { display: flex; align-items: center; gap: 2px; padding: 6px 2px 2px; white-space: nowrap; }
+.rsec.rtop { margin-top: 4px; }
+.rsec.rtop:not(:first-child) { border-top: 1px solid var(--line); padding-top: 7px; }
+.rsec.rtop .rseclabel { color: var(--ink2); font-size: 11.5px; letter-spacing: .04em; }
+.rsec.rgroup { padding-left: 14px; }
+.rsec.rgroup .rseclabel { letter-spacing: 0; font-size: 11.5px; }
+.rfold { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 8px; color: var(--ink3); }
+.rfold svg { transition: transform .15s; }
+.rfold:hover { background: var(--hover); color: var(--ink2); }
+.rsec.folded .rfold svg { transform: rotate(-90deg); }
+.rseclabel { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 32px; flex: 1; padding: 0 4px; border-radius: 8px; color: var(--ink3); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-align: left; }
+.rseclabel:hover { background: var(--hover); color: var(--ink2); }
+.rseclabel span { overflow: hidden; text-overflow: ellipsis; }
+.rseclabel i { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--panel); }
+.rnum { flex: none; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--sunk); color: var(--ink2); font: 700 10.5px/18px "Segoe UI", "Microsoft YaHei UI", sans-serif; text-align: center; }
+.rsec .redit { font-size: 12px; }
+.rempty { padding: 4px 12px 10px 40px; color: var(--ink3); font-size: 12px; }
 .mem { display: flex; gap: 11px; align-items: center; padding: 7px 8px; border-radius: 12px; cursor: pointer; }
 .mem:hover { background: var(--hover); }
 .mem.sel { background: var(--panel); box-shadow: 0 0 0 2px var(--acc) inset; }
@@ -143,7 +159,9 @@ button.ptag:hover { filter: brightness(.95); }
 #roster.mini { width: 64px; }
 #roster.mini .phead { padding: 12px 0 6px; justify-content: center; }
 #roster.mini .phead > :not(#rmini) { display: none; }
-#roster.mini .rsec { font-size: 0; padding: 4px 0; border-top: 1px solid var(--line); margin: 6px 8px 0; }
+#roster.mini .rsec { justify-content: center; padding: 4px 0; border-top: 1px solid var(--line); margin: 6px 8px 0; }
+#roster.mini .rseclabel, #roster.mini .rnum, #roster.mini .redit { display: none; }
+#roster.mini .rfold { width: 40px; height: 24px; }
 #roster.mini .rlist { padding: 0 6px 10px; }
 #roster.mini .mem { justify-content: center; padding: 8px 0; }
 #roster.mini .mem > div:last-child { display: none; }
@@ -518,6 +536,14 @@ dialog .err { color: var(--danger); font-size: 13px; min-height: 1em; }
 .wrow .wt small { display: block; color: var(--ink2); font-size: 12px; }
 .wadd { border: 1.5px dashed color-mix(in srgb, var(--ink3) 45%, transparent); color: var(--ink2); border-radius: 9px; padding: 6px; }
 .wadd:hover { color: var(--ink); }
+.rp-list { display: flex; flex-direction: column; gap: 4px; max-height: min(420px, 55vh); overflow-y: auto; background: var(--sunk); border-radius: 12px; padding: 6px; }
+.rp-member { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 8px; border-radius: 9px; color: var(--ink); text-align: left; }
+.rp-member:hover, .rp-member:focus-visible { background: var(--hover2); outline: none; }
+.rp-text { flex: 1; min-width: 0; }
+.rp-text b, .rp-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-text small { color: var(--ink2); font-size: 12px; }
+.rp-state { flex: none; color: var(--ink3); font-size: 12px; }
+.rp-empty { padding: 18px 12px; color: var(--ink2); font-size: 13px; text-align: center; }
 /* old helpers the office's own small dialogs still use */
 dialog .card { background: var(--sunk); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
 dialog .st { font-size: 12px; color: var(--ink2); }
