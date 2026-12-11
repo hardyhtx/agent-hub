@@ -2,11 +2,12 @@
 // working members sit at it, members waiting for a continuation sleep in the rest pods, the human sits in the corner
 // office, and idle members wander the lounge and the lobby (a coffee, a snack, a chat with someone).
 // The floor plan is fixed (PLAN below); which desk is whose, each member's look and the wanderers are stored in the hub
-// (/api/base-layout). Wheel to zoom in; only while zoomed can you drag to look around. In edit mode ("調整座位") drag a
+// (/api/base-layout). Wheel to zoom in; only while zoomed can you drag to look around. In edit mode ("调整座位") drag a
 // nameplate onto another desk to swap seats. Uses app.js's globals (state, esc, api, loadChannel, openMember, openSheet, ...).
 window.office = (() => {
   // ---------- geometry: tiles (x runs to the back-right wall, y to the back-left wall), world px for drawing ----------
   const GW = 28, GD = 18, WALL = 3.2; // the floor in tiles, the back walls' height in tiles
+  const GRID = !/[?&]grid=0/.test(location.search); // tile grid drawn on the floor (for talking about positions)
   const GZ = -0.3; // the ground outside: a step below the office floor
   const T = 48; // one tile along x moves T px right and T/2 down; one tile up is T px
   const PAD = 48;
@@ -16,9 +17,12 @@ window.office = (() => {
   const depth = (x, y) => Math.round((x + y) * 40) + 10; // z-index: nearer the viewer is higher
   // a piece goes by its middle; one standing against a wall ("front") by the middle of its front, so a long one (the
   // bookshelf) isn't put behind a pane of the glass wall at its back
-  const pieceDepth = (p) => depth(p.x + p.w / 2, p.y + (p.front ? p.d : p.d / 2));
+  const pieceDepth = (p) => { // long pieces sort by their near-left corner, not their centre, or they swallow whoever sits at their end
+    const [dx, dy] = p.depthAt || [p.x + p.w / 2, p.y + (p.front ? p.d : p.d / 2)];
+    return depth(dx, dy) + (p.z > 0 ? Math.round(p.z * 30) : 0); // just enough to sit on its host surface, not enough to cover a person standing at it
+  };
   const DESK_COUNT = 10;
-  const SCHED_CH = '排程'; // the schedules' own channel: the schedule board in the lobby opens it
+  const SCHED_CH = '日程'; // the schedules' own channel: the schedule board in the lobby opens it
   let SCHED = []; // the hub's schedules (GET /api/schedules, then the 'schedules' event)
   let L = null, loaded = false, editing = false, saveTimer = null;
   const view = { x: 0, y: 0, k: 1 };
@@ -59,10 +63,10 @@ window.office = (() => {
     }
   }
   // lounge: a counter with the coffee machine, a fridge, a round table with two stools, a sofa, a plant
-  group('counter', 0.4, 0.3); add(0.4, 0.3, 5, 1, 1.1, '#c49a6c'); add(1, 0.45, 0.7, 0.6, 0.7, '#55524c', { z: 1.1 });
-  group('fridge', 6, 0.3); add(6, 0.3, 1.2, 1, 2.4, '#d8d8d8');
+  group('counter', 0.4, 0.3); add(0.4, 0.3, 5, 1, 1.1, '#c49a6c', { depthAt: [0.4, 1.3] }); add(1, 0.3, 0.7, 0.6, 0.7, '#55524c', { z: 1.1 }); add(2.0, 0.3, 0.8, 0.48, 0.24, '#ffffff', { z: 1.1 }); add(3.2, 0.3, 0.8, 0.48, 0.24, '#ffffff', { z: 1.1 }); add(4.05, 0.3, 0.64, 0.48, 0.24, '#ffffff', { z: 1.1 }); // sort the long counter by its near-left corner: whoever stands at it stays in front
+  group('fridge', 5, 0.3); add(5, 0.3, 2.4, 1, 2.4, '#d8d8d8');
   group('table', 2.3, 3.6); add(3.2, 3.6, 1.6, 1.6, 0.8, '#d8b88f'); add(2.3, 4.1, 0.6, 0.6, 0.5, '#8a8a8a', { walk: true }); add(5.1, 4.1, 0.6, 0.6, 0.5, '#8a8a8a', { walk: true });
-  group('sofa', 1, 6.4); add(1, 6.4, 4.5, 0.35, 1.2, '#7f9cc0'); add(1, 6.75, 4.5, 1, 0.6, '#8fabce');
+  group('sofa', 1, 6.4); add(1, 6.4, 4.5, 1.35, 1.2, '#7f9cc0', { depthAt: [1, 7.75] }); // one piece: backrest + seat // sort by the near-left corner: people at either end stay in front
   group('plant', 7.1, 7.6); add(7.1, 7.6, 0.6, 0.6, 1.3, '#6a9a5a');
   // lobby: the reception counter and a plant (the status screen and the schedule board hang on the wall: see boards)
   group('reception', 2, 13); add(2, 13, 4, 1, 1.1, '#c49a6c');
@@ -70,11 +74,11 @@ window.office = (() => {
   // desks: two columns of five, each with a partition behind and on its left, the chair behind the desk (people face you)
   const DESKS = Array.from({ length: DESK_COUNT }, (_, i) => {
     const x = i % 2 ? 16 : 10.6, y = 1.9 + Math.floor(i / 2) * 3.2;
-    return { i, x, y, seat: [x + 1.5, y + 0.55] };
+    return { i, x, y, seat: [x + 1.8, y + 1.15] }; // where the figure sits when working
   });
   for (const d of DESKS) {
     group('desk', d.x, d.y, d.i); // every desk has its own things on it
-    add(d.x - 0.1, d.y - 0.2, 3.3, 0.15, 1.5, '#a9bccd');
+    add(d.x - 0.1, d.y - 0.2, 3.3, 0.15, 1.5, '#a9bccd', { rid: 'desk:' + d.i }); // the back panel is the desk: clicking it picks this desk too
     add(d.x - 0.3, d.y - 0.2, 0.15, 3.0, 1.5, '#a9bccd');
     add(d.x + 1.15, d.y + 0.2, 0.7, 0.7, 0.55, '#56585c', { walk: true });
     add(d.x, d.y + 1.2, 3, 1.6, 1.0, '#c9a27a', { rid: 'desk:' + d.i });
@@ -83,25 +87,26 @@ window.office = (() => {
   // rest pods: three beds behind glass (door on the side facing the desks)
   glass(22, 0, 22, 4.8); glass(22, 6.4, 22, 7);
   const BEDS = [0, 1, 2].map((j) => ({ j, at: [23.4 + j * 1.8, 2.4] }));
-  for (const b of BEDS) { group('bed', b.at[0] - 0.7, 0.4); add(b.at[0] - 0.7, 0.4, 1.4, 3.4, 0.5, '#efe9f7', { rid: 'dorm' }); add(b.at[0] - 0.7, 0.4, 1.4, 0.7, 0.68, '#ffffff', { rid: 'dorm' }); }
+  for (const b of BEDS) { group('bed', b.at[0] - 0.7, 0.4); add(b.at[0] - 0.7, 0.4, 1.4, 3.4, 1.1, '#efe9f7', { rid: 'dorm' }); } // one piece: frame, mattress, duvet, pillow, headboard at the far end
   // the human's office: glass on two sides (door toward the desks), a bookshelf with the handoff notes, a big desk, a sofa
   glass(22, 7, 28, 7); glass(22, 7, 22, 9); glass(22, 10.8, 22, 18);
-  group('shelf', 22.5, 7.35); add(22.5, 7.35, 2.6, 0.6, 2.4, '#a6744f', { rid: 'arc', front: true });
-  group('boss', 23.6, 9.4); add(25.2, 9.4, 0.9, 0.9, 0.75, '#3a3a3a', { walk: true });
+  group('shelf', 22.7, 7.02);
+  add(22.7, 7.02, 2.6, 0.6, 2.4, '#a6744f', { rid: 'arc', front: true });
+  group('boss', 23.6, 9.4); add(25.1, 9.3, 1.1, 1.1, 0.9, '#3a3a3a', { walk: true });
   add(23.6, 10.7, 3.6, 1.8, 1.05, '#8a5a3c', { rid: 'boss' }); add(25, 12.1, 1.1, 0.15, 0.75, '#2f3338', { z: 1.05, rid: 'boss', mon: 'boss' });
   group('bsofa', 23.2, 13.7); add(23.2, 13.7, 4, 0.3, 1.1, '#c87d5e'); add(23.2, 14, 4, 1, 0.6, '#d68e70'); // facing you, the low table in front
   group('ctable', 24.2, 15.6); add(24.2, 15.6, 2, 1, 0.45, '#d8b88f');
-  group('plant', 27.2, 7.5); add(27.2, 7.5, 0.6, 0.6, 1.3, '#6a9a5a');
+  group('plant', 27.4, 17.2); add(27.4, 17.2, 0.6, 0.6, 1.3, '#6a9a5a');
   group(null);
-  const BOSS_SEAT = [25.65, 9.85];
+  const BOSS_SEAT = [23.6 + 2.3, 10.55]; // boss desk starts at x 23.6
   // where idle people go to do something: the spot, what they do there, and what they look at
   const SPOTS = [
     { id: 'coffee', at: [1.35, 1.8], look: [1.35, 0.5], act: 'coffee' },
     { id: 'fridge', at: [6.6, 1.9], look: [6.6, 0.5], act: 'snack' },
     { id: 'stool1', at: [2.6, 4.4], look: [4, 4.4], act: 'coffee' },
     { id: 'stool2', at: [5.4, 4.4], look: [4, 4.4], act: 'snack' },
-    { id: 'sofa1', at: [2.2, 7.3], look: [2.2, 9], act: 'read' },
-    { id: 'sofa2', at: [4.3, 7.3], look: [4.3, 9], act: 'read' },
+    { id: 'sofa1', at: [2.45, 8.05], look: [2.45, 8.8], act: 'read' },
+    { id: 'sofa2', at: [4.55, 8.05], look: [4.55, 8.8], act: 'read' },
     { id: 'screen', at: [1.8, 12.6], look: [0, 12.6], act: '' }, // watching the lobby screen
   ];
   const SOFA_NAP = [[2.2, 7.3], [4.3, 7.3]]; // more sleepers than beds: they nap on the lounge sofa
@@ -221,7 +226,7 @@ window.office = (() => {
       want(c.hair, (u) => { e.hair = u; });
     }
     await Promise.all(jobs);
-    console.info(`office art: "${art.name}" — ${Object.keys(art.chars).length} 個小人`);
+    console.info(`office art: "${art.name}" — ${Object.keys(art.chars).length} 个小人`);
     return art;
   }
   const cu = (u) => `url('${u.replace(/'/g, '%27')}')`;
@@ -251,7 +256,7 @@ window.office = (() => {
       const ok = (Array.isArray(list) ? list : []).filter((l) => Number.isInteger(l?.gi) && url(l.src) && nums(l.at, 2) && nums(l.size, 2));
       if (ok.length) s.furniture[g] = ok.map((l) => ({ gi: l.gi, src: url(l.src), at: nums(l.at, 2), size: nums(l.size, 2) }));
     }
-    console.info(`office scene: ${s.day ? '外面有畫' : '外面用程式畫'}，地板材質 ${Object.keys(s.floors).length} 種，家具 ${Object.keys(s.furniture).length} 組有畫`);
+    console.info(`office scene: ${s.day ? '外面有画' : '外面用程序画'}，地板材质 ${Object.keys(s.floors).length} 种，家具 ${Object.keys(s.furniture).length} 组有画`);
     return s;
   }
   function dimColor(hex) { // roughly what the painting's night filter (app.css: brightness .5, saturate .7) does to a colour
@@ -270,10 +275,11 @@ window.office = (() => {
   const isTemp = (a) => a.kind !== 'human' && !!a.base && a.name !== a.base && a.name.startsWith(a.base + '-') && /-\d+$/.test(a.name); // claude-2, codex-3: a passing session
   // Wanderers (L.npcs): office extras with no hub member behind them, named by you. They roam, nap in a free bed and
   // pretend to work at a free desk; real members always come first. Each window plays them on its own.
-  const NPC_DEFAULT = () => [{ id: 'n1', name: '小閒', look: '' }, { id: 'n2', name: '小逛', look: '' }];
+  const NPC_DEFAULT = () => [{ id: 'n1', name: '小闲', look: '' }, { id: 'n2', name: '小逛', look: '' }];
   const npcSim = new Map(); // id -> { mode: 'idle' | 'work' | 'sleep', until }
   let npcSeeded = false;
   function npcs() {
+    if (L?.showNpcs === false) return [];   // hidden in the settings menu; default is shown
     return (L?.npcs || []).map((n) => {
       let s = npcSim.get(n.id);
       if (!s) npcSim.set(n.id, (s = { mode: 'idle', until: Date.now() + 15000 + Math.random() * 30000 }));
@@ -299,9 +305,13 @@ window.office = (() => {
     }
     if (changed) saveCalls();
   }
-  // The corner office is the human's: the first human the hub lists (the same in every window, so seats never flip-flop);
-  // any other human gets a desk like everyone else
-  const bossName = () => people().find((a) => a.kind === 'human')?.name || null;
+  // Who sits in the corner office. A signed-in administrator (app.js `session`, role 'admin') is always the boss; a
+  // signed-in visitor is a wanderer like L.npcs and never takes a desk. Without a web sign-in (desktop app, older page)
+  // the corner office stays with the first human the hub lists, and any other human gets a desk like everyone else.
+  const signedIn = () => (typeof session === 'undefined' ? null : session?.user || null);
+  const visitorAccount = () => { const u = signedIn(); return u && u.role !== 'admin' ? u.member || u.account : null; };
+  const isVisitorPerson = (a) => !!a && a.kind === 'human' && a.name === visitorAccount();
+  const bossName = () => (signedIn()?.role === 'admin' ? signedIn().member || signedIn().account : null) || people().find((a) => a.kind === 'human')?.name || null;
 
   // ---------- seats: every member but passing sessions owns a desk (L.desks: name -> desk number), kept in the hub ----------
   const tempDesk = new Map(); // passing session -> the free desk it took while it's here (this window only)
@@ -309,13 +319,13 @@ window.office = (() => {
   function ensureDesks() {
     if (!L) return;
     L.desks ||= {};
-    const boss = bossName(), names = new Set(people().map((a) => a.name)), used = new Set();
+    const boss = bossName(), names = new Set(people().filter((a) => !isVisitorPerson(a)).map((a) => a.name)), used = new Set();
     let changed = false;
     for (const [n, i] of Object.entries(L.desks)) { // a member who left the hub, the boss, a bad number, a taken desk: free it
       if ((state.agents.length && !names.has(n)) || n === boss || !(i >= 0 && i < DESK_COUNT) || used.has(i) || isTemp({ ...agentOf(n), name: n })) { delete L.desks[n]; changed = true; } else used.add(i);
     }
     for (const a of people()) { // new members take the first free desk, in the order the hub lists them
-      if (a.name === boss || isTemp(a) || L.desks[a.name] != null) continue;
+      if (a.name === boss || isVisitorPerson(a) || isTemp(a) || L.desks[a.name] != null) continue;
       const i = DESKS.findIndex((d) => !used.has(d.i));
       if (i < 0) break;
       L.desks[a.name] = i; used.add(i); changed = true;
@@ -348,15 +358,15 @@ window.office = (() => {
     }
     const sleepers = list.filter((a) => kindOf(a) === 'sleep').map((a) => a.name);
     for (const n of [...bedOf.keys()]) if (!sleepers.includes(n)) bedOf.delete(n);
-    const BEDLIKE = [...BEDS.map((b) => ({ id: 'bed' + b.j, at: b.at, z: 0.5 })), ...SOFA_NAP.map((at, k) => ({ id: 'sofa' + k, at, z: 0 }))];
+    const BEDLIKE = [...BEDS.map((b) => ({ id: 'bed' + b.j, at: [b.at[0] + 0.7, 2.75], z: 0.35 })), ...SOFA_NAP.map((at, k) => ({ id: 'sofa' + k, at, z: 0 }))]; // the sprite's bottom edge is the feet, so the anchor sits at the foot end and the head reaches the pillow
     for (const n of sleepers) if (!bedOf.has(n)) { const b = BEDLIKE.find((x) => ![...bedOf.values()].includes(x.id)); if (b) bedOf.set(n, b.id); }
     for (const a of list) {
       const k = kindOf(a), human = a.kind === 'human', di = a.npc ? npcDesk.get(a.name) : deskOf(a.name, seats);
       const seat = a.name === boss ? BOSS_SEAT : di != null ? DESKS[di].seat : null;
       if (k === 'sleep') {
         const b = BEDLIKE.find((x) => x.id === bedOf.get(a.name));
-        out.set(a.name, b ? { key: b.id, at: b.at, z: b.z, pose: 'sleep', lift: 30 } : { roam: true });
-      } else if ((k === 'work' || human) && seat) out.set(a.name, { key: 'seat', at: seat, pose: 'work' }); // humans online are at their computer
+        out.set(a.name, b ? { key: b.id, at: b.at, z: b.z, pose: 'sleep', lift: 160 } : { roam: true }); // the bed layer sorts higher than the sleeper: lift enough to lie on top of it
+      } else if ((k === 'work' || human) && seat && !isVisitorPerson(a)) out.set(a.name, { key: 'seat', at: seat, pose: 'work', z: 0.25 }); // humans online are at their computer: raised a quarter tile so the hands reach the desk top (the desk hides everything below)
       else out.set(a.name, { roam: true, desk: di }); // nothing to do (or no desk free): wander
     }
     return out;
@@ -390,9 +400,15 @@ window.office = (() => {
     // the plinth: the office floor stands a step above the ground outside; you see its two front edges
     let s = texDefs() + poly([[0, GD, GZ], [GW, GD, GZ], [GW, GD, 0], [0, GD, 0]], '#cdc5b5') + poly([[GW, 0, GZ], [GW, GD, GZ], [GW, GD, 0], [GW, 0, 0]], '#b8b0a0');
     s += poly([[0, 0, 0], [GW, 0, 0], [GW, GD, 0], [0, GD, 0]], texFill('work', '#e6e3dc'));
-    if (!SCENE?.floors?.work) { // plain floor: faint lines every two tiles
-      for (let x = 2; x < GW; x += 2) s += `<line x1="${P(x, 0)[0]}" y1="${P(x, 0)[1]}" x2="${P(x, GD)[0]}" y2="${P(x, GD)[1]}" stroke="#000" stroke-opacity=".035"/>`;
-      for (let y = 2; y < GD; y += 2) s += `<line x1="${P(0, y)[0]}" y1="${P(0, y)[1]}" x2="${P(GW, y)[0]}" y2="${P(GW, y)[1]}" stroke="#000" stroke-opacity=".035"/>`;
+    if (GRID) { // one line per tile, so a position can be read off the picture (add ?grid=0 to hide)
+      let d = '';
+      for (let x = 0; x <= GW; x++) { const a = P(x, 0), b = P(x, GD); d += `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }
+      for (let y = 0; y <= GD; y++) { const a = P(0, y), b = P(GW, y); d += `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }
+      s += `<path d="${d}" stroke="#2b3a55" stroke-opacity=".16" stroke-width="1" fill="none"/>`;
+      const marks = [];
+      for (let x = 2; x < GW; x += 2) { const [mx, my] = P(x, GD); marks.push(`<text x="${mx + 2}" y="${my - 4}" fill="#2b3a55" fill-opacity=".55" font-size="11" font-family="Segoe UI">${x}</text>`); }
+      for (let y = 2; y < GD; y += 2) { const [mx, my] = P(GW, y); marks.push(`<text x="${mx + 4}" y="${my + 4}" fill="#2b3a55" fill-opacity=".55" font-size="11" font-family="Segoe UI">${y}</text>`); }
+      s += marks.join('');
     }
     for (const z of ZONES) s += poly([[z.x, z.y, 0], [z.x + z.w, z.y, 0], [z.x + z.w, z.y + z.d, 0], [z.x, z.y + z.d, 0]], texFill(z.k, z.c));
     // the two back walls (the front ones are left out so you can see in), their tops, and the windows
@@ -575,7 +591,7 @@ window.office = (() => {
       h += `<svg class="op${p.mon != null ? ' mon' : ''}" data-n="${n}"${p.rid ? ` data-rid="${p.rid}"` : ''}${p.mon != null ? ` data-mon="${p.mon}"` : ''} style="z-index:${pieceDepth(p)}${p.op ? `;opacity:${p.op}` : ''}">${pieceInner(p)}${p.mon != null ? `<circle class="led" cx="${P(p.x + p.w / 2, p.y + p.d, p.z + 0.12)[0]}" cy="${P(p.x + p.w / 2, p.y + p.d, p.z + 0.12)[1]}" r="2.6"/>` : ''}</svg>`;
     });
     // nameplates on the partition behind each chair (the desk fronts are hidden by the next row's partitions)
-    for (const d of DESKS) { const [sx, sy] = P(d.x + 0.3, d.y - 0.04, 1.42); h += `<div class="oplate" data-rid="desk:${d.i}" data-plate="${d.i}" style="left:${sx}px;top:${sy}px;width:${2.4 * T}px;height:${0.42 * T}px;z-index:${depth(...d.seat) + 1}"></div>`; } // over the chair's back, under whoever sits there
+    for (const d of DESKS) { const [sx, sy] = P(d.x + 0.3, d.y - 0.04, 1.42); h += `<div class="oplate" data-rid="desk:${d.i}" data-plate="${d.i}" style="left:${sx}px;top:${sy}px;width:${2.4 * T}px;height:${0.42 * T}px;z-index:${depth(d.x + 1.55, d.y - 0.125)}"></div>`; } // on the panel itself: people in front of it cover it, as they should (clicks are resolved in click())
     for (const b of BOARDS) { const [sx, sy] = P(0.22, b.y0, b.z); h += `<div class="${b.cls}" data-rid="${b.rid}" style="left:${sx}px;top:${sy}px;width:${(b.y0 - b.y1) * T}px;height:${b.h * T}px;z-index:${depth(0.2, (b.y0 + b.y1) / 2)}"></div>`; }
     if (S?.front.day) h += painting(S.front.day, S.front.night ? ' front dayonly' : ' front'); // the lamps' tops, over the building
     if (S?.front.night) h += painting(S.front.night, ' front night');
@@ -628,12 +644,12 @@ window.office = (() => {
     const all = people(), line = all.find((a) => a.working);
     const stat = (v, label) => `<div><b>${v}</b><span>${label}</span></div>`;
     const scr = scene.querySelector('.oscreen');
-    if (scr) scr.innerHTML = `<div class="sc-s">${stat(all.filter((a) => a.online).length, '在線')}${stat(all.filter((a) => a.working).length, '工作中')}${stat(all.filter((a) => !a.working && a.continues?.length).length, '等額度')}</div>`
-      + `<div class="sc-l">${line ? `▸ ${esc(line.name)} 正在處理 #${esc(line.working.channel)}` : '▸ 大家都在休息'}</div>`;
+    if (scr) scr.innerHTML = `<div class="sc-s">${stat(all.filter((a) => a.online).length, '在线')}${stat(all.filter((a) => a.working).length, '工作中')}${stat(all.filter((a) => !a.working && a.continues?.length).length, '等额度')}</div>`
+      + `<div class="sc-l">${line ? `▸ ${esc(line.name)} 正在处理 #${esc(line.working.channel)}` : '▸ 大家都在休息'}</div>`;
     const bd = scene.querySelector('.oboard');
     if (bd) {
       const list = nextRuns();
-      bd.innerHTML = `<div class="sb-h">⏰ 排程</div>` + (list.length ? `<ol>${list.slice(0, 3).map((s) => `<li><time>${whenText(s.next_run)}</time>${esc(s.name)}</li>`).join('')}</ol>` : '<div class="none">還沒有排程</div>');
+      bd.innerHTML = `<div class="sb-h">⏰ 日程</div>` + (list.length ? `<ol>${list.slice(0, 3).map((s) => `<li><time>${whenText(s.next_run)}</time>${esc(s.name)}</li>`).join('')}</ol>` : '<div class="none">还没有日程</div>');
     }
   }
 
@@ -654,12 +670,12 @@ window.office = (() => {
     st.el.className = `bchar ${pose}${st.art ? ' bart' : ''}${st.name === me ? ' me' : ''}${st.act ? ` act-${st.act}${!st.art || st.art.anims[st.act] === st.art.anims.idle ? ' prop' : ''}` : ''}${st.left ? ' left' : ''}${hlSet ? (hlSet.has(st.name) ? ' hl' : ' dimmed') : ''}${st.found > Date.now() ? ' found' : ''}`;
     if (a) st.tag.innerHTML = tagHtml(a, st);
   }
-  const SIGNS = { coffee: '☕ 喝咖啡', read: '📖 看書', snack: '🍪 吃點心', chat: '💬 聊天中', chatcoffee: '☕ 一起喝咖啡', chatsnack: '🍪 一起吃點心' };
+  const SIGNS = { coffee: '☕ 喝咖啡', read: '📖 看书', snack: '🍪 吃点心', chat: '💬 聊天中', chatcoffee: '☕ 一起喝咖啡', chatsnack: '🍪 一起吃点心' };
   function tagHtml(a, st) {
     const k = kindOf(a), b = bubbles.get(a.name), sleep = a.continues?.[0], act = st.act;
-    const sign = a.npc ? (act ? SIGNS[act] : { work: '🎭 假裝在忙', sleep: '💤 偷懶中', idle: '🚶 閒逛中' }[k])
-      : k === 'work' ? `⌨ 工作中 · #${a.working.channel} · ${mins(a.working.started)}` : k === 'sleep' ? `⏰ ${new Date(sleep.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 繼續`
-      : k === 'wait' ? `📣 有人找 · #${calls.get(a.name)?.channel || ''}` : act ? SIGNS[act] : a.status || (a.kind === 'human' ? '💻 在線' : '🚶 閒逛中');
+    const sign = a.npc ? (act ? SIGNS[act] : { work: '🎭 假装在忙', sleep: '💤 偷懒中', idle: '🚶 闲逛中' }[k])
+      : k === 'work' ? `⌨ 工作中 · #${a.working.channel} · ${mins(a.working.started)}` : k === 'sleep' ? `⏰ ${new Date(sleep.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} 继续`
+      : k === 'wait' ? `📣 有人找 · #${calls.get(a.name)?.channel || ''}` : act ? SIGNS[act] : a.status || (a.kind === 'human' ? '💻 在线' : '🚶 闲逛中');
     const sc = a.npc ? 's-npc' : k === 'work' ? 's-work' : k === 'sleep' ? 's-sleep' : k === 'wait' ? 's-call' : a.status && !act ? '' : 's-idle';
     return `${b && b.until > Date.now() ? `<span class="bub ${b.until - 8000 > Date.now() - 600 ? 'pop' : ''}">${esc(b.text)}</span>` : ''}<b>${esc(a.npc ? a.npc.name : a.name)}${a.name === me ? '（你）' : ''}</b>${sign ? `<i class="${sc}">${esc(sign.length > 26 ? sign.slice(0, 26) + '…' : sign)}</i>` : ''}`;
   }
@@ -715,7 +731,7 @@ window.office = (() => {
       if (!st) {
         st = { name: a.name, el: document.createElement('div'), gen: 0, look: '', x: 0, y: 0, z: 0, pose: 'idle' };
         st.el.dataset.char = a.name; chars.set(a.name, st); layer.appendChild(st.el); fresh = true;
-        if (firstSync) { const at = g.roam ? randomPoint() : g.at; st.x = at[0]; st.y = at[1]; } else { st.x = ENTRANCE[0]; st.y = ENTRANCE[1]; } // came in the door
+        if (firstSync) { const at = g.roam ? randomPoint() : g.at; st.x = at[0]; st.y = at[1]; } else { st.x = ENTRANCE[0]; st.y = ENTRANCE[1]; } // came in the door; } // came in the door
       }
       if (st.leaving) { st.leaving = false; stop(st); st.goal = null; } // came back on the way out
       st.art = charArt(a);
@@ -729,6 +745,7 @@ window.office = (() => {
       const c = color(a.name);
       st.el.style.setProperty('--c', c); st.el.style.setProperty('--h', `color-mix(in srgb, ${c} 65%, #2b2140)`);
       const key = g.roam ? 'roam' : `${g.key}@${g.at}`;
+      if (g.pose === 'sleep' && st.act) st.act = null; // a stale act keeps an old label (snack/chat) on the sleeper
       if (st.goalKey !== key) { // somewhere else to be: drop what they were doing and go
         stop(st); st.goal = g; st.goalKey = key; st.pose = 'idle';
         const gen = st.gen;
@@ -784,9 +801,9 @@ window.office = (() => {
   const bedOfSpot = (id) => (id === 'sofa1' || id === 'sofa2') && [...bedOf.values()].includes(id === 'sofa1' ? 'sofa0' : 'sofa1'); // a sofa someone is napping on
   const agentAny = (name) => everyone().find((a) => a.name === name);
   const MEET_LINES = {
-    chat: ['嗨～', '最近在忙什麼？', '哈哈哈', '真的假的！', '對呀對呀', '下次一起去吧', '辛苦了～', '原來如此'],
-    chatcoffee: ['這杯好香', '提神一下', '再來一杯？', '今天也加油', '哈哈', '咖啡續命中'],
-    chatsnack: ['這個好好吃', '分你一塊', '再一塊就好', '嘿嘿', '超好吃的', '還有別的口味嗎？'],
+    chat: ['嗨～', '最近在忙什么？', '哈哈哈', '真的假的！', '对呀对呀', '下次一起去吧', '辛苦了～', '原来如此'],
+    chatcoffee: ['这杯好香', '提神一下', '再来一杯？', '今天也加油', '哈哈', '咖啡续命中'],
+    chatsnack: ['这个好好吃', '分你一块', '再一块就好', '嘿嘿', '超好吃的', '还有别的口味吗？'],
   };
   async function meetUp(st, live) { // two idle people walk up to each other, face each other and chat a while
     const c = [...chars.values()].filter((o) => o !== st && o.goal?.roam && !o.leaving && !o.path && !o.use && !o.meet && !o.act);
@@ -820,7 +837,7 @@ window.office = (() => {
     if (oLive()) o.timer = setTimeout(() => roam(o, og), 1500 + Math.random() * 3000); // the partner goes on wandering
     return true;
   }
-  const NPC_LINES = { work: ['來工作了', '看起來很忙', '打打字…', '嗯嗯，有在做'], sleep: ['好睏…', '休息一下', '先瞇一下'], idle: ['散步', '逛逛', '去走走'] };
+  const NPC_LINES = { work: ['来工作了', '看起来很忙', '打打字…', '嗯嗯，有在做'], sleep: ['好困…', '休息一下', '先瞇一下'], idle: ['散步', '逛逛', '去走走'] };
   function npcTick() { // pick each wanderer's next thing when the current one is over
     if (!loaded || !L?.npcs?.length) return;
     const now = Date.now();
@@ -841,7 +858,7 @@ window.office = (() => {
   }
   setInterval(npcTick, 4000);
 
-  function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => api('POST', '/api/base-layout', L).catch(() => {}), 250); }
+  function save() { clearTimeout(saveTimer); if (visitorAccount()) return; saveTimer = setTimeout(() => api('POST', '/api/base-layout', L).catch(() => {}), 250); } // a visitor's window never writes the shared seats
   function render() {
     if (!loaded || !world) return;
     if (!L.npcs && !npcSeeded) { npcSeeded = true; L.npcs = NPC_DEFAULT(); save(); } // the two wanderers, once (rename them by clicking them)
@@ -890,7 +907,7 @@ window.office = (() => {
     view.x = a.x + a.w / 2 - sx * view.k; view.y = a.y + a.h / 2 - sy * view.k;
     clamp(); apply();
   }
-  function focus(ch, { zoom = false } = {}) { // someone working in this channel (or the lobby screen for #general, the board for #排程)
+  function focus(ch, { zoom = false } = {}) { // someone working in this channel (or the lobby screen for #general, the board for #日程)
     if (!loaded) return;
     renderSoon();
     if (!zoom && !zoomed()) return; // the overview already shows everything
@@ -933,18 +950,28 @@ window.office = (() => {
       if (to != null && to !== from) { // swap: the other desk's owner (if any) takes this one
         const seats = seatMap(), a = seats.get(from), b = seats.get(to);
         if (a?.fixed && !(b && !b.fixed)) { L.desks[a.name] = to; if (b) L.desks[b.name] = from; save(); }
-        else if (b && !b.fixed) alert(`${b.name} 是臨時成員，正在用那張工位；等它離開再換。`);
+        else if (b && !b.fixed) alert(`${b.name} 是临时成员，正在用那张工位；等它离开再换。`);
       }
       render();
       return;
     }
-    if (ptr && !ptr.moved) click(ptr.target);
+    if (ptr && !ptr.moved) click(ptr.target, e.clientX, e.clientY);
     ptr = null;
   }
-  function click(t) { // a person: their card (the page's); a place: what it is for; the bare floor: close the card
+  const plateAt = (cx, cy) => { // a nameplate under the pointer: the plate is a UI label, so it wins over whatever deeper hit box lies under it
+    for (const el of scene.querySelectorAll('.oplate')) {
+      if (el.classList.contains('free')) continue;
+      const r = el.getBoundingClientRect();
+      if (cx >= r.left && cx <= r.right && cy >= r.top + r.height * 0.25 && cy <= r.bottom - r.height * 0.25) return +el.dataset.plate;
+    }
+    return null;
+  };
+  function click(t, cx, cy) { // a person: their card (the page's); a place: what it is for; the bare floor: close the card
     if (editing) return;
     const ch = t.closest('[data-char]');
     if (ch) return ch.dataset.char.startsWith('npc:') ? npcInfo(ch.dataset.char.slice(4)) : openMember(ch.dataset.char);
+    const plate = cx != null && plateAt(cx, cy);
+    if (plate != null) return openRoom('desk:' + plate);
     const r = t.closest('[data-rid]');
     if (r) openRoom(r.dataset.rid); else closeMember();
   }
@@ -970,11 +997,11 @@ window.office = (() => {
     const n = L?.npcs?.find((x) => x.id === id);
     if (!n) return;
     const k = npcSim.get(id)?.mode || 'idle';
-    const doing = k === 'work' ? '⌨ 在空的工位假裝工作' : k === 'sleep' ? '😴 在休息艙偷懶' : '🚶 到處閒逛';
+    const doing = k === 'work' ? '⌨ 在空的工位假装工作' : k === 'sleep' ? '😴 在休息舱偷懒' : '🚶 到处闲逛';
     openForm({
-      title: `🚶 ${n.name}`, okText: '儲存',
-      fields: [{ key: 'info', type: 'html', html: `<div>${doing}</div><div class="st" style="margin-top:4px">閒逛人員：沒有真的在工作，只會用沒人用的工位和床。</div>` },
-        { key: 'name', label: '名字', value: n.name, placeholder: '最多 20 字' }, ...lookField(null, n.look, '預設')],
+      title: `🚶 ${n.name}`, okText: '保存',
+      fields: [{ key: 'info', type: 'html', html: `<div>${doing}</div><div class="st" style="margin-top:4px">闲逛人员：没有真的在工作，只会用没人用的工位和床。</div>` },
+        { key: 'name', label: '名字', value: n.name, placeholder: '最多 20 字' }, ...lookField(null, n.look, '默认')],
       onSubmit: async (v) => {
         const nm = String(v.name || '').trim().slice(0, 20);
         if (nm) n.name = nm;
@@ -984,10 +1011,10 @@ window.office = (() => {
     });
   }
   // Which chibi a member looks like in the office: any sheet of the art set (art.json chars), shared by every window.
-  function lookField(name, value = L?.looks?.[name], auto = '自動（依成員類型）') {
+  function lookField(name, value = L?.looks?.[name], auto = '自动（依成员类型）') {
     const keys = Object.keys(ART?.chars || {});
     if (keys.length < 2) return [];
-    return [{ key: 'look', type: 'select', label: '辦公室小人形象', value: value || '',
+    return [{ key: 'look', type: 'select', label: '办公室小人形象', value: value || '',
       options: [{ value: '', label: auto }, ...keys.map((k) => ({ value: k, label: ART.chars[k].label || k }))] }];
   }
   function setLook(name, look) {
@@ -998,7 +1025,7 @@ window.office = (() => {
   }
   function dormInfo() {
     const list = people().filter((a) => kindOf(a) === 'sleep');
-    openForm({ title: '😴 休息艙', okText: '關閉', fields: [{ key: 'd', type: 'html', html: list.length ? list.map((a) => `<div class="card" style="margin:4px 0"><b>${esc(a.name)}</b>：額度用完，${esc(fmtTime(a.continues[0].at))} 在 #${esc(a.continues[0].channel)} 自動繼續</div>`).join('') : '<div class="muted">現在沒有人在休息。派工員額度用完、等重置時會來這裡睡。</div>' }], onSubmit: async () => {} });
+    openForm({ title: '😴 休息舱', okText: '关闭', fields: [{ key: 'd', type: 'html', html: list.length ? list.map((a) => `<div class="card" style="margin:4px 0"><b>${esc(a.name)}</b>：额度用完，${esc(fmtTime(a.continues[0].at))} 在 #${esc(a.continues[0].channel)} 自动继续</div>`).join('') : '<div class="muted">现在没有人在休息。派员工额度用完、等重置时会来这里睡。</div>' }], onSubmit: async () => {} });
   }
   // ---------- public ----------
   async function init() {
@@ -1029,7 +1056,7 @@ window.office = (() => {
     render();
   }
   function reset() { // everyone back to the automatic seating (in the order the hub lists members)
-    if (!confirm('重新自動分配所有工位？（依成員順序，從 1 號開始）')) return;
+    if (!confirm('重新自动分配所有工位？（依成员顺序，从 1 号开始）')) return;
     L.desks = {}; render(); save();
   }
   function onEvent(ev, d) {
@@ -1037,7 +1064,7 @@ window.office = (() => {
     if (ev === 'schedules') { SCHED = Array.isArray(d) ? d : []; renderSoon(); return; }
     if (ev === 'message' && d.kind !== 'system' && d.author !== 'system') {
       noteCall(d);
-      const text = String(d.content || '').replace(/```[\s\S]*?```/g, '[程式碼]').replace(/[*_`>#]/g, '').split('\n').map((s) => s.trim()).find(Boolean) || (d.images?.length ? '[圖片]' : '');
+      const text = String(d.content || '').replace(/```[\s\S]*?```/g, '[代码]').replace(/[*_`>#]/g, '').split('\n').map((s) => s.trim()).find(Boolean) || (d.images?.length ? '[图片]' : '');
       if (text) { bubbles.set(d.author, { text: text.length > 60 ? text.slice(0, 60) + '…' : text, until: Date.now() + 8000 }); setTimeout(renderSoon, 8100); }
     }
     if (['message', 'agents', 'projects', 'channels', 'roles'].includes(ev)) renderSoon();
@@ -1047,7 +1074,7 @@ window.office = (() => {
     buildScene();
     for (const st of chars.values()) st.look = null; // rebuild every figure
     render();
-    return ART ? ART.name : '沒有素材，小人用 CSS 樣板';
+    return ART ? ART.name : '没有素材，小人用 CSS 样板';
   }
   function setPainted(on) { // the painted scenery on or off (this window only)
     try { if (on) localStorage.removeItem('hub.officePaint'); else localStorage.setItem('hub.officePaint', '0'); } catch {}
@@ -1097,5 +1124,7 @@ window.office = (() => {
   }
   const parkPond = () => ({ at: [POND.x, POND.y], svg: flat(pondInner()) }); // the pond alone, for the art tools
   return { init, sceneSvg, groupsInfo, parkThings, parkPond, P, render: renderSoon, relayout: relayoutSoon, onEvent, fit, focus, openRoom, ownerOf, setEditing, reset, reloadArt, useArt, setPainted,
-    highlight, locate, seatOf, lookOptions, getLook, setLook, npcInfo, get editing() { return editing; }, get hasPaint() { return hasPaint; }, get painted() { return !!SCENE; } };
+    highlight, locate, seatOf, lookOptions, getLook, setLook,
+    getShowNpcs: () => L?.showNpcs !== false,
+    setShowNpcs: (v) => { if (!L) return; L.showNpcs = !!v; save(); render(); }, npcInfo, get editing() { return editing; }, get hasPaint() { return hasPaint; }, get painted() { return !!SCENE; } };
 })();

@@ -14,7 +14,8 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/dispatch.js"
+    "test": "node scripts/check-zh.mjs && node test/run.js",
+    "check:zh": "node scripts/check-zh.mjs"
   },
   "bin": {
     "agent-hub": "bin/hub.js"

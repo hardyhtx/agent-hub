@@ -10,7 +10,7 @@ process.stdin.on('end', async () => {
   const agy = args.includes('-p=') && args.includes('stream-json');
   if (agy) { try { input = JSON.parse(input.trim().split(/\r?\n/)[0]).message.content; } catch { /* keep raw */ } }
   const resumed = codex ? args[1] === 'resume' : args.includes('--resume') || args.includes('--conversation');
-  const ch = /頻道：#(\S+)/.exec(input)?.[1] || 'x'; // one fake session per worker + channel, like the real CLIs
+  const ch = /(?:频道|频道)：#(\S+)/.exec(input)?.[1] || 'x'; // one fake session per worker + channel, like the real CLIs
   const session = agy ? (after('--conversation') || `fake-${who}-${ch}`) : codex ? (resumed ? args[2] : `fake-${who}-${ch}`) : (after('--resume') || after('--session-id') || `fake-${who}-${ch}`);
   if (input.includes('SIMULATE_SLOW')) await new Promise((r) => setTimeout(r, 4000)); // a job that takes a while
   if (input.includes('SIMULATE_LINGER')) { // answers, then keeps running with a child holding the output open (a dev server it started)
@@ -22,21 +22,26 @@ process.stdin.on('end', async () => {
   let limit = input.includes('SIMULATE_LIMIT');
   if (input.includes('SIMULATE_LIMIT_ONCE') && process.env.FAKE_HOME) {
     const fs = await import('node:fs'); const path = await import('node:path');
-    const mark = path.join(process.env.FAKE_HOME, 'limit-once-' + (/頻道：#(\S+)/.exec(input)?.[1] || 'x'));
+    // One mark per FAKE_HOME (i.e. per test run), not per channel: the resumed prompt does not always carry the
+    // channel line, so a channel-keyed mark was re-created on every auto-continue and never stopped limiting.
+    const mark = path.join(process.env.FAKE_HOME, 'limit-once');
     if (fs.existsSync(mark)) limit = false; else { fs.mkdirSync(process.env.FAKE_HOME, { recursive: true }); fs.writeFileSync(mark, '1'); }
   }
   const noSession = input.includes('SIMULATE_NO_SESSION'); // fails before a conversation exists
   if (input.includes('SIMULATE_BAD_MODEL')) { console.log(JSON.stringify({ type: 'result', is_error: true, result: "There's an issue with the selected model (opus-5.5). It may not exist or you may not have access to it.", session_id: after('--session-id') })); return; }
   const soon = input.includes('SIMULATE_LIMIT_SOON'); // limit that resets right away
-  const notes = [...input.matchAll(/筆記#(\d+)/g)].map((m) => m[1]);
-  const pong = input.includes('PING-PONG') ? ` @${who === 'claude' ? 'codex' : 'claude'} 換你 PING-PONG` : ''; // workers that keep @-ing each other
-  const silent = input.includes('SIMULATE_SILENT') ? (input.includes('SIMULATE_SILENT_EMPTY') ? '' : '[不回覆]') : null; // nothing to say
+  const notes = [...input.matchAll(/(?:笔记|笔记)#(\d+)/g)].map((m) => m[1]);
+  const pong = input.includes('PING-PONG') ? ` @${who === 'claude' ? 'codex' : 'claude'} 换你 PING-PONG` : ''; // workers that keep @-ing each other
+  const silent = input.includes('SIMULATE_SILENT') ? (input.includes('SIMULATE_SILENT_EMPTY') ? '' : '[不回复]') : null; // nothing to say
+  // The hub's prompt copy was simplified on 2026-12-11; accept both spellings so the fake CLI keeps working
+  // whichever variant buildPrompt emits.
+  const has = (...alts) => alts.some((s) => input.includes(s));
   // SHOW_REPORT_RULE → answer which report-channel rules the prompt carried
-  const rules = input.includes('SHOW_REPORT_RULE') ? `RULES:${input.includes('只用來報告成果') ? 'report' : '-'}:${input.includes('你現在是在成果頻道被叫來的') ? 'here' : '-'}` : null;
+  const rules = input.includes('SHOW_REPORT_RULE') ? `RULES:${has('只用来报告成果', '只用来报告成果') ? 'report' : '-'}:${has('你现在是在成果频道被叫来的', '你现在是在成果频道被叫来的') ? 'here' : '-'}` : null;
   // SHOW_SELF_SCHEDULE → may it set its own reminders, and in which channel?
-  const selfSched = input.includes('SHOW_SELF_SCHEDULE') ? `SELF:${/這個專案允許你自己掛提醒[\s\S]*?channel 填「([^」]+)」/.exec(input)?.[1] || '-'}` : null;
+  const selfSched = input.includes('SHOW_SELF_SCHEDULE') ? `SELF:${/(?:这个项目允许你自己挂提醒|这个项目允许你自己挂提醒)[\s\S]*?channel 填「([^」]+)」/.exec(input)?.[1] || '-'}` : null;
   const persona = input.includes('SHOW_PERSONA') ? `PERSONA:${input.includes('PERSONA_MARK_42') ? 'yes' : 'no'}` : null; // was the worker's persona in the prompt?
-  const allowed = input.includes('SHOW_ALLOWED') ? `ALLOWED:${after('--allowedTools') || '-'}:${input.includes('可以直接用 WebFetch 讀這些網站') ? 'told' : '-'}` : null; // which sites may it read?
+  const allowed = input.includes('SHOW_ALLOWED') ? `ALLOWED:${after('--allowedTools') || '-'}:${has('可以直接用 WebFetch 读这些网站', '可以直接用 WebFetch 读这些网站') ? 'told' : '-'}` : null; // which sites may it read?
   // SHOW_COMPACT → where the hub told the CLI to compact
   const compactArg = args.map((a, i) => (args[i - 1] === '-c' && a.startsWith('model_auto_compact_token_limit=') ? a.split('=')[1] : null)).find(Boolean);
   const compact = input.includes('SHOW_COMPACT') ? `COMPACT_AT:${(agy ? process.env.AGY_CLI_AUTO_COMPACT_OVERRIDE : codex ? compactArg : process.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE) || '-'}` : null;
@@ -87,6 +92,6 @@ process.stdin.on('end', async () => {
       ? { type: 'result', is_error: true, result: input.includes('SIMULATE_LIMIT_5H') ? "You've hit your 5-hour limit · resets 3am (Asia/Taipei)" : soon ? 'Claude AI usage limit reached · try again in 0 minutes' : 'Claude AI usage limit reached · resets 3am', session_id: session }
       : { type: 'result', is_error: false, result: text, session_id: session, modelUsage: { fake: { contextWindow: 1000 } } }));
     // Claude Code runs another turn by itself when a background command ends; that turn's result is not the answer
-    if (input.includes('SIMULATE_LINGER')) console.log(JSON.stringify({ type: 'result', is_error: false, result: '[不回覆]', session_id: session }));
+    if (input.includes('SIMULATE_LINGER')) console.log(JSON.stringify({ type: 'result', is_error: false, result: '[不回复]', session_id: session }));
   }
 });

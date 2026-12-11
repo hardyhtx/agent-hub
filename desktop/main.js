@@ -63,15 +63,15 @@ function stopHub() {
 }
 
 // ---------- window ----------
-const OFFLINE = (msg) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="background:#313338;color:#dbdee1;font:15px system-ui;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><div style="font-size:40px">🏢</div><p>${msg}</p><p style="color:#949ba4;font-size:13px">每 3 秒自動重試一次</p></div></body>`)}`;
+const OFFLINE = (msg) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><body style="background:#313338;color:#dbdee1;font:15px system-ui;display:grid;place-items:center;height:100vh;margin:0"><div style="text-align:center"><div style="font-size:40px">🏢</div><p>${msg}</p><p style="color:#949ba4;font-size:13px">每 3 秒自动重试一次</p></div></body>`)}`;
 
 async function loadHub(w) {
   if (w.isDestroyed()) return;
   let ok = false;
-  try { ok = await ensureHub(); } catch (e) { if (!w.isDestroyed()) w.loadURL(OFFLINE(`無法啟動 Hub：${e.message}`)); }
+  try { ok = await ensureHub(); } catch (e) { if (!w.isDestroyed()) w.loadURL(OFFLINE(`无法启动 Hub：${e.message}`)); }
   if (w.isDestroyed()) return;
   if (ok) { watchEvents(); return w.loadURL(HUB_URL + '/'); }
-  if (!w.webContents.getURL().startsWith('data:')) w.loadURL(OFFLINE(`連不到 Agent Hub（${HUB_URL}），正在啟動…`));
+  if (!w.webContents.getURL().startsWith('data:')) w.loadURL(OFFLINE(`连不到 Agent Hub（${HUB_URL}），正在启动…`));
   setTimeout(() => loadHub(w), 3000);
 }
 
@@ -96,7 +96,7 @@ function createWindow(hidden) {
     w.hide();
     if (!hiddenTipShown) {
       hiddenTipShown = true;
-      tray?.displayBalloon({ title: 'Agent Hub 還在執行', content: '視窗縮到右下角了。點圖示打開，右鍵可以結束。', iconType: 'info' });
+      tray?.displayBalloon({ title: 'Agent Hub 还在执行', content: '视窗缩到右下角了。点图示打开，右键可以结束。', iconType: 'info' });
     }
   });
   // The page itself calling window.close() destroys the window without a 'close' event: keep a hidden one ready.
@@ -115,19 +115,19 @@ function showWindow() {
 // ---------- tray ----------
 function updateTray() {
   if (!tray) return;
-  tray.setToolTip(unread ? `Agent Hub · ${unread} 則提到你` : 'Agent Hub');
+  tray.setToolTip(unread ? `Agent Hub · ${unread} 则提到你` : 'Agent Hub');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: '開啟 Agent Hub', click: showWindow },
-    { label: '在瀏覽器開啟', click: () => shell.openExternal(HUB_URL + '/') },
+    { label: '开启 Agent Hub', click: showWindow },
+    { label: '在浏览器开启', click: () => shell.openExternal(HUB_URL + '/') },
     { type: 'separator' },
-    { label: '有人 @ 我時通知', type: 'checkbox', checked: settings.notify, click: (i) => { settings.notify = i.checked; saveSettings(); } },
-    { label: '開機時自動啟動（縮在右下角）', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
+    { label: '有人 @ 我时通知', type: 'checkbox', checked: settings.notify, click: (i) => { settings.notify = i.checked; saveSettings(); } },
+    { label: '开机时自动启动（缩在右下角）', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin,
       click: (i) => app.setLoginItemSettings({ openAtLogin: i.checked, args: ['--hidden'] }) },
     { type: 'separator' },
-    { label: '結束（Hub 繼續在背景執行）', click: () => { quitting = true; app.quit(); } },
-    { label: '結束並停止 Hub…', click: async () => {
-      const r = await dialog.showMessageBox({ type: 'warning', buttons: ['停止 Hub 並結束', '取消'], defaultId: 1, cancelId: 1, title: 'Agent Hub',
-        message: '要停止 Hub 嗎？', detail: '派工員正在處理的工作會被中斷，其他 Claude / Codex 對話也會連不上，直到 Hub 再次啟動。' });
+    { label: '结束（Hub 继续在背景执行）', click: () => { quitting = true; app.quit(); } },
+    { label: '结束并停止 Hub…', click: async () => {
+      const r = await dialog.showMessageBox({ type: 'warning', buttons: ['停止 Hub 并结束', '取消'], defaultId: 1, cancelId: 1, title: 'Agent Hub',
+        message: '要停止 Hub 吗？', detail: '派员工正在处理的工作会被中断，其他 Claude / Codex 对话也会连不上，直到 Hub 再次启动。' });
       if (r.response !== 0) return;
       try { stopHub(); } catch { /* already stopped */ }
       quitting = true; app.quit();
@@ -148,7 +148,7 @@ async function refreshName() {
   return settings.name || '';
 }
 const myName = async () => settings.name || refreshName();
-const plain = (s) => String(s || '').replace(/```[\s\S]*?```/g, '[程式碼]').replace(/[*_`>#]/g, '').replace(/\s+/g, ' ').trim();
+const plain = (s) => String(s || '').replace(/```[\s\S]*?```/g, '[程序码]').replace(/[*_`>#]/g, '').replace(/\s+/g, ' ').trim();
 
 async function onMessage(m) {
   if (!settings.notify || m.kind === 'system') return;
@@ -163,7 +163,7 @@ async function onMessage(m) {
   updateTray();
   win.flashFrame(true);
   if (!Notification.isSupported()) return;
-  const n = new Notification({ title: `${m.author} 在 #${m.channel} 提到你`, body: plain(m.content).slice(0, 160) || '（圖片）', icon: ICON });
+  const n = new Notification({ title: `${m.author} 在 #${m.channel} 提到你`, body: plain(m.content).slice(0, 160) || '（图片）', icon: ICON });
   n.on('click', () => {
     showWindow();
     win.webContents.executeJavaScript(`typeof loadChannel === 'function' && loadChannel(${JSON.stringify(m.channel)})`).catch(() => {});
@@ -213,9 +213,9 @@ if (!app.requestSingleInstanceLock()) {
   app.setAppUserModelId('agent-hub.desktop'); // needed for Windows notifications
   app.whenReady().then(() => {
     loadSettings();
-    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '檢視', submenu: [
-      { role: 'reload', label: '重新整理' }, { role: 'toggleDevTools', label: '開發者工具' }, { type: 'separator' },
-      { role: 'zoomIn', label: '放大' }, { role: 'zoomOut', label: '縮小' }, { role: 'resetZoom', label: '實際大小' },
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '查看', submenu: [
+      { role: 'reload', label: '重新整理' }, { role: 'toggleDevTools', label: '开发者工具' }, { type: 'separator' },
+      { role: 'zoomIn', label: '放大' }, { role: 'zoomOut', label: '缩小' }, { role: 'resetZoom', label: '实际大小' },
     ] }]));
     tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
     tray.on('click', () => (win?.isVisible() && win.isFocused() ? win.hide() : showWindow()));

@@ -33,7 +33,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body { font: 14px/1.5 "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif; color: var(--ink); background: var(--office-bg); overflow: hidden; }
+body { font: 14px/1.5 "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif; color: var(--ink); background: var(--office-bg); overflow: hidden; }
 #office { background: var(--office-bg) !important; }
 :root[data-theme="dark"] #office :is(.oenv:not(.glow, .ground), .ofloor, .op) { filter: brightness(.62) saturate(.85); }
 :root[data-theme="dark"] #office :is(.opaint, .oenv.ground):not(.night) { filter: brightness(.5) saturate(.7); } /* outside (painted, with no night painting): darker than the lit office */ /* night: the plot, floor and furniture dim (each on its own, so people still go behind desks); people, nameplates and screens stay bright */
@@ -523,6 +523,56 @@ dialog .card { background: var(--sunk); border-radius: 10px; padding: 8px 10px; 
 dialog .st { font-size: 12px; color: var(--ink2); }
 dialog .muted { padding: 4px 0; font-size: 13px; }
 
+/* ---------- identity: sign-in card and visitor chrome (office roles) ---------- */
+.auth { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--office-bg) 55%, transparent); backdrop-filter: blur(6px); }
+.auth-card { width: min(400px, 100%); padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 16px; }
+.auth-card h2 { margin: 0; font-size: 24px; line-height: 1.25; letter-spacing: -.01em; }
+.auth-card .sub { margin: -10px 0 0; font-size: 13px; color: var(--ink2); }
+.auth-card .field { display: flex; flex-direction: column; gap: 6px; }
+.auth-card .field > label { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.auth-card input { min-height: 42px; padding: 10px 12px; border-radius: 10px; }
+.auth-card input::placeholder { color: var(--ink3); }
+.auth-card .field:focus-within > label { color: var(--acci); }
+.auth-card input:invalid, .auth-card input[data-invalid] { border-color: var(--danger); background: color-mix(in srgb, var(--danger) 6%, var(--panel)); }
+.auth-card .err { min-height: 0; margin: -8px 0 0; font-size: 13px; color: var(--danger); }
+.auth-card .err:empty { display: none; }
+.auth-card .btn { min-height: 42px; border-radius: 10px; font-size: 14px; }
+.auth-card .authswitch { align-self: center; font-size: 13px; color: var(--ink2); }
+.auth-card .authswitch :is(a, button) { color: var(--acc); font-weight: 650; }
+.auth-card :is(a, button, input):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.auth-card .loading { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink2); }
+.auth-card .loading::before { content: '\0020'; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: uspin .8s linear infinite; }
+.auth-card form { display: flex; flex-direction: column; gap: 16px; }
+
+.role { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 9px; background: var(--accs); color: var(--acci); white-space: nowrap; }
+.role.visitor { background: var(--sunk); color: var(--ink2); }
+.role.visitor::before { content: '\0020'; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--off); }
+.visitor-bar { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 8px 10px 8px 12px; border-radius: 10px; background: var(--sunk); color: var(--ink2); font-size: 12.5px; box-shadow: 0 0 0 1px var(--line) inset; }
+.visitor-bar .sp { flex: 1; }
+.visitor-bar .btn { min-height: 32px; }
+#composer.visitor-locked .inrow { background: var(--sunk); box-shadow: 0 0 0 1px var(--line) inset; }
+#composer.visitor-locked textarea { color: var(--ink3); cursor: not-allowed; }
+#composer.visitor-locked .inrow::after { content: '访客本期不能发言'; margin-left: 8px; font-size: 11.5px; color: var(--ink3); align-self: center; white-space: nowrap; }
+body.auth-open #office, body.auth-open .hud, body.auth-open #roster { filter: blur(2px) saturate(.8); }
+.visitor-locked-note { display: flex; align-items: center; gap: 6px; margin: 6px 4px 0; font-size: 11.5px; color: var(--ink3); }
+.visitor-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12% auto 0; max-width: 380px; padding: 0 20px; color: var(--ink2); text-align: center; }
+.visitor-empty strong { font-size: 15px; color: var(--ink); }
+.visitor-empty span { font-size: 13px; color: var(--ink3); }
+.internal-lock { display: grid; place-items: center; padding: 32px 16px; border-radius: 12px; background: var(--sunk); color: var(--ink3); font-size: 13px; }
+
+@media (pointer: coarse) {
+  .auth-card input, .auth-card .btn { min-height: 44px; }
+  .ib, .btn.sm, .visitor-bar .btn { min-height: 40px; }
+  .ib, .visitor-bar .btn { min-width: 40px; }
+}
+@media (max-width: 600px) {
+  .auth { padding: 16px; align-items: end; }
+  .auth-card { padding: 22px 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card .loading::before { animation-duration: 2s; }
+}
+
 /* ---------- small screens: panels become full-screen sheets ---------- */
 @media (max-width: 900px) {
   #hstats, #hc .t, #hc .sp, #hc kbd, #mename, .hb.me .car, #rmini { display: none; }
@@ -547,3 +597,16 @@ dialog .muted { padding: 4px 0; font-size: 13px; }
   #toasts { left: 8px !important; bottom: 80px; }
   .toast { width: calc(100vw - 16px); }
 }
+
+/* sign-in / register overlay: the container the auth card sits in */
+#auth { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, #0b0c0e 55%, transparent); }
+#auth[hidden] { display: none; }
+#auth .auth-card { background: var(--panel, #23262b); border: 1px solid var(--line, #3a3f46); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+#auth .field input { background: var(--bg2, #1b1e22); border: 1px solid var(--line, #3a3f46); color: var(--ink, #eceef1); }
+#auth .authswitch { font-size: 13px; color: var(--ink2, #9aa1ab); text-align: center; white-space: nowrap; }
+#auth .authswitch button { color: var(--acci, #6ea8fe); background: none; border: 0; cursor: pointer; font: inherit; padding: 0; }
+
+/* the message area is a flex child: without min-height:0 it grows past the panel and pushes the
+   head bar and the composer out of view (visitor blocks added inside it made this visible) */
+#chmain { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#chmain > #messages { flex: 1; min-height: 0; }

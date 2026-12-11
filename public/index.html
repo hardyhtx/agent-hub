@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,74 +10,79 @@ try { var p = localStorage.getItem('hub.theme') || 'auto'; document.documentElem
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<div id="auth" hidden></div>
 <div id="office"></div>
 
 <!-- top bar: status at a glance, search, theme, notifications, you -->
-<div class="hud glass" id="hl"><button class="brand" id="brand" title="看整個辦公室"><span class="dot"></span>Agent Hub</button><span id="hstats"></span></div>
-<div class="hud glass" id="hc" role="button" title="搜尋或執行動作（Ctrl K）"><span>🔍</span><span class="t">搜尋對話、成員、任務、訊息…</span><span class="sp"></span><kbd>Ctrl K</kbd></div>
+<div class="hud glass" id="hl"><button class="brand" id="brand" title="看整个办公室"><span class="dot"></span>Agent Hub</button><span id="hstats"></span></div>
+<div class="hud glass" id="hc" role="button" title="搜索或执行动作（Ctrl K）"><span>🔍</span><span class="t">搜索对话、成员、任务、消息…</span><span class="sp"></span><kbd>Ctrl K</kbd></div>
 <div class="hud glass" id="hr">
-  <button class="hb" id="hroster" title="團隊">👥</button>
-  <button class="hb" id="htheme" title="切換白天／夜晚">🌙</button>
+  <button class="hb" id="hroster" title="团队">👥</button>
+  <button class="hb" id="htheme" title="切换白天／夜晚">🌙</button>
   <button class="hb" id="hbell" title="通知">🔔<span class="badge" id="hbelln" hidden></span></button>
-  <button class="hb me" id="hme" title="你的頭貼、名字、外觀和設定"><span id="meav"></span><span id="mename"></span><span class="car">▾</span></button>
+  <button class="hb me" id="hme" title="你的头像、名字、外观和设置"><span id="meav"></span><span id="mename"></span><span class="car">▾</span></button>
 </div>
-<div id="editbar" class="glass" hidden><span>🪑 <b>調整座位</b>：把工位上的名牌拖到別的工位就能換位子</span><button class="btn sm" id="hreset">重新自動分配</button><button class="btn sm pri" id="hedit">✓ 完成</button></div>
+<div id="editbar" class="glass" hidden><span>🪑 <b>调整座位</b>：把工位上的名牌拖到别的工位就能换位子</span><button class="btn sm" id="hreset">重新自动分配</button><button class="btn sm pri" id="hedit">✓ 完成</button></div>
 
 <!-- the team (left) and one member's card -->
 <aside id="roster" class="glass">
-  <div class="phead"><h3>團隊</h3><span class="n" id="rcount"></span><span class="sp"></span><button class="ib" id="rmenu" title="團隊選項">⋯</button><button class="ib" id="rmini" title="收成頭像列">«</button></div>
+  <div class="phead"><h3>团队</h3><span class="n" id="rcount"></span><span class="sp"></span><button class="ib" id="rmenu" title="团队选项">⋯</button><button class="ib" id="rmini" title="收成头像列">«</button></div>
   <div class="rlist" id="rlist"></div>
 </aside>
 <div id="card" class="glass" hidden></div>
 
 <!-- the conversation (right) -->
 <section id="chat" class="glass">
-  <div id="chatgrip" title="拖曳調整寬度（雙擊恢復預設）"></div>
+  <div id="chatgrip" title="拖曳调整宽度（双击恢复默认）"></div>
   <div class="chhead">
     <span id="chproj"></span>
     <button class="chsw" id="chsw"><span class="hash" id="chicon">#</span><span class="x" id="chname">general</span><span class="car">▾</span></button>
     <span class="sp"></span>
-    <button class="ib" id="chsearch" title="在這個對話裡搜尋">🔍</button>
-    <button class="ib" id="chsettings" title="對話設定">⚙</button>
-    <button class="ib" id="chwide" title="放大／縮小">⤢</button>
-    <button class="ib" id="chclose" title="收起對話">✕</button>
+    <button class="ib" id="chsearch" title="在这个对话里搜索">🔍</button>
+    <button class="ib" id="chsettings" title="对话设置">⚙</button>
+    <button class="ib" id="chwide" title="放大／缩小">⤢</button>
+    <button class="ib" id="chclose" title="收起对话">✕</button>
   </div>
   <div id="chtopic" hidden></div>
   <div class="chtabs">
-    <div class="ctwrap"><div class="ctrow" id="chtabs"></div><button class="tabnav l" id="tabl" title="往左捲"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="tabnav r" id="tabr" title="往右捲"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-    <button class="ct plus" id="tabplus" title="所有對話">＋</button>
+    <div class="ctwrap"><div class="ctrow" id="chtabs"></div><button class="tabnav l" id="tabl" title="往左卷"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="tabnav r" id="tabr" title="往右卷"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <button class="ct plus" id="tabplus" title="所有对话">＋</button>
   </div>
+  <div id="chmain">
+  <div id="visitorbar" class="visitor-bar" hidden><span>👀 你是访客：只能查看，不能发言</span><span class="sp"></span><span class="role visitor" id="visitorwho"></span><button type="button" class="btn sm" data-signout>退出登录</button></div>
+  <div id="visitorempty" class="visitor-empty" hidden><strong>暂时连不上服务器</strong><span>请确认 Agent Hub 有在运行，然后重新打开这个页面。</span></div>
   <div id="messages"></div>
+</div>
   <div id="working"></div>
   <div id="composer">
     <div id="ac"></div>
-    <div id="replying"><span id="replytext"></span><button type="button" class="ib" id="cancelreply" title="取消回覆（Esc）">✕</button></div>
+    <div id="replying"><span id="replytext"></span><button type="button" class="ib" id="cancelreply" title="取消回复（Esc）">✕</button></div>
     <div id="pending"></div>
-    <div class="inrow"><button type="button" class="ib" id="attach" title="附加圖片（也可以貼上或拖進來）">＋</button><textarea id="input" rows="1"></textarea><button type="button" id="send" title="送出（Enter；Shift+Enter 換行）">➤</button></div>
+    <div class="inrow"><button type="button" class="ib" id="attach" title="附加图片（也可以贴上或拖进来）">＋</button><textarea id="input" rows="1"></textarea><button type="button" id="send" title="送出（Enter；Shift+Enter 换行）">➤</button></div>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
   </div>
   <div id="picker" hidden>
-    <input id="pq" placeholder="找對話…（↑↓ 選擇，Enter 開啟）" autocomplete="off" spellcheck="false">
+    <input id="pq" placeholder="找对话…（↑↓ 选择，Enter 开启）" autocomplete="off" spellcheck="false">
     <div class="pfil" id="pfil"></div>
     <div id="plist"></div>
-    <div class="pfoot"><button class="btn sm" id="pnewch">＋ 新對話</button><button class="btn sm" id="pnewproj">＋ 新專案</button><span class="sp"></span><span class="faint" style="font-size:11.5px">右鍵點對話有更多選項</span></div>
+    <div class="pfoot"><button class="btn sm" id="pnewch">＋ 新对话</button><button class="btn sm" id="pnewproj">＋ 新项目</button><span class="sp"></span><span class="faint" style="font-size:11.5px">右键点对话有更多选项</span></div>
   </div>
 </section>
 
 <!-- the dock (bottom) -->
 <div id="dockwrap"><nav id="dock" class="glass">
-  <button class="dk" data-dock="chat" data-tip="對話" title="對話"><span>💬</span><small>對話</small><b class="badge" hidden></b></button>
-  <button class="dk" data-dock="tasks" data-tip="任務看板" title="任務看板"><span>📋</span><small>任務</small><b class="badge n" hidden></b></button>
-  <button class="dk" data-dock="projects" data-tip="專案總覽" title="專案總覽"><span>📁</span><small>專案</small></button>
-  <button class="dk" data-dock="notes" data-tip="交接筆記" title="交接筆記"><span>📚</span><small>筆記</small></button>
-  <button class="dk" data-dock="sched" data-tip="排程" title="排程"><span>⏰</span><small>排程</small></button>
-  <button class="dk" data-dock="workers" data-tip="派工員" title="派工員"><span>🤖</span><small>派工員</small></button>
+  <button class="dk" data-dock="chat" data-tip="对话" title="对话"><span>💬</span><small>对话</small><b class="badge" hidden></b></button>
+  <button class="dk" data-dock="tasks" data-tip="任务看板" title="任务看板"><span>📋</span><small>任务</small><b class="badge n" hidden></b></button>
+  <button class="dk" data-dock="projects" data-tip="项目总览" title="项目总览"><span>📁</span><small>项目</small></button>
+  <button class="dk" data-dock="notes" data-tip="交接笔记" title="交接笔记"><span>📚</span><small>笔记</small></button>
+  <button class="dk" data-dock="sched" data-tip="日程" title="日程"><span>⏰</span><small>日程</small></button>
+  <button class="dk" data-dock="workers" data-tip="派员工" title="派员工"><span>🤖</span><small>派员工</small></button>
   <span class="dsep"></span>
-  <button class="dk" data-dock="fit" data-tip="看整個辦公室" title="看整個辦公室"><span>⌂</span><small>全景</small></button>
-  <button class="dk" data-dock="seats" data-tip="調整座位" title="調整座位"><span>🪑</span><small>座位</small></button>
+  <button class="dk" data-dock="fit" data-tip="看整个办公室" title="看整个办公室"><span>⌂</span><small>全景</small></button>
+  <button class="dk" data-dock="seats" data-tip="调整座位" title="调整座位"><span>🪑</span><small>座位</small></button>
 </nav></div>
 <!-- auto-hide: touching the left / bottom edge slides the team list / the dock back out -->
-<div class="edge" id="edgeL" title="團隊（自動隱藏中）"><i></i></div><div class="edge" id="edgeB" title="工具列（自動隱藏中）"><i></i></div><div class="edge" id="edgeT" title="搜尋（自動隱藏中，Ctrl K 也能搜尋）"><i></i></div>
+<div class="edge" id="edgeL" title="团队（自动隐藏中）"><i></i></div><div class="edge" id="edgeB" title="工具列（自动隐藏中）"><i></i></div><div class="edge" id="edgeT" title="搜索（自动隐藏中，Ctrl K 也能搜索）"><i></i></div>
 
 <div id="toasts"></div>
 <div id="scrim"></div>
@@ -85,18 +90,18 @@ try { var p = localStorage.getItem('hub.theme') || 'auto'; document.documentElem
 
 <!-- search & actions (Ctrl K) -->
 <div id="pal" hidden>
-  <div class="q"><span>🔍</span><input id="palq" placeholder="搜尋對話、成員、專案、任務、訊息，或找動作…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+  <div class="q"><span>🔍</span><input id="palq" placeholder="搜索对话、成员、项目、任务、消息，或找动作…" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
   <div class="res" id="palres"></div>
-  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> 選擇</span><span><kbd>Enter</kbd> 開啟</span><span><kbd>#</kbd> 只找對話</span><span><kbd>@</kbd> 只找成員</span><span><kbd>#對話 關鍵字</kbd> 在那個對話裡找</span></div>
+  <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 开启</span><span><kbd>#</kbd> 只找对话</span><span><kbd>@</kbd> 只找成员</span><span><kbd>#对话 关键字</kbd> 在那个对话里找</span></div>
 </div>
 
 <!-- notifications -->
 <div id="notif" hidden>
-  <div class="tabs"><button class="t" data-ntab="me">@我</button><button class="t" data-ntab="all">所有動態</button><span class="sp"></span><button class="btn sm ghost" id="nread">全部標為已讀</button></div>
+  <div class="tabs"><button class="t" data-ntab="me">@我</button><button class="t" data-ntab="all">所有动态</button><span class="sp"></span><button class="btn sm ghost" id="nread">全部标为已读</button></div>
   <div id="nlist"></div>
 </div>
 
-<div id="viewer"><img alt=""><a target="_blank" rel="noopener">在新分頁開啟原圖</a></div>
+<div id="viewer"><img alt=""><a target="_blank" rel="noopener">在新分页开启原图</a></div>
 <div id="ctx"></div>
 <dialog id="dlg"><form id="dlgform" method="dialog"></form></dialog>
 

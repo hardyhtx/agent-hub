@@ -24,3 +24,13 @@ Thumbs.db
 
 # written by desktop/pack.js (holds this machine's hub path)
 desktop/app-config.json
+
+# local scratch (agent debugging, probe hubs, one-off scripts)
+.tmp*
+.probe*
+.workbuddy/
+_probe.log
+
+# broken/candidate copies left by editors
+test/*.broken
+test/*.cand

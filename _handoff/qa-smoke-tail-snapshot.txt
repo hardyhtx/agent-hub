@@ -1,0 +1,10 @@
+const bad = await c1.rpc('tools/call', { name: 'nope', arguments: {} });
+assert.ok(bad.error);
+
+for (const b of [c1, cx, c3, c4]) b.close();
+console.log('\n✅ smoke test passed');
+await rest('POST', '/api/agents/heartbeat', { name: 'tata', kind: 'human' });
+await rest('POST', '/api/projects', { name: 'demo', title: '示范项目', folders: ['D:\\tmp\\demo'], rules: '只用 TypeScript', author: 'tata' });
+
+step('对话身分：两个 claude + 一个 codex');
+const c1 = bridge('claude', 'D:/tmp/demo/src');

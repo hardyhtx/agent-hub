@@ -23,7 +23,7 @@
 
 /* nameplates on the desks' fronts (skewed onto the desk face) */
 .oplate { position: absolute; transform-origin: 0 0; transform: matrix(1, .5, 0, 1, 0, 0); display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box;
-  background: #fbf7ee; color: #4a3f35; border-radius: 4px; border-left: 6px solid var(--c, #c9b9a5); font: 700 15px "Segoe UI", "Microsoft JhengHei", sans-serif; white-space: nowrap; overflow: hidden; cursor: pointer; box-shadow: 0 1px 0 rgba(0, 0, 0, .15); }
+  background: #fbf7ee; color: #4a3f35; border-radius: 4px; border-left: 6px solid var(--c, #c9b9a5); font: 700 15px "Segoe UI", "Microsoft YaHei", sans-serif; white-space: nowrap; overflow: hidden; cursor: pointer; box-shadow: 0 1px 0 rgba(0, 0, 0, .15); }
 .oplate.off { opacity: .5; }
 .oplate.temp { border-left-style: dashed; font-style: italic; }
 .oplate.me { background: #3b3346; color: #fff; }
@@ -34,7 +34,7 @@
 #office.editing .oplate.drop { background: #3ba55c; color: #fff; outline-color: #3ba55c; }
 
 /* the lobby wall: status screen and schedule board (skewed onto the x = 0 wall) */
-.oscreen, .oboard { position: absolute; transform-origin: 0 0; transform: matrix(1, -.5, 0, 1, 0, 0); box-sizing: border-box; cursor: pointer; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; overflow: hidden; }
+.oscreen, .oboard { position: absolute; transform-origin: 0 0; transform: matrix(1, -.5, 0, 1, 0, 0); box-sizing: border-box; cursor: pointer; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; overflow: hidden; }
 .oscreen { background: #20252c; color: #d6ecff; border: 6px solid #3a3f47; border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .oscreen .sc-s { display: flex; justify-content: space-around; }
 .oscreen .sc-s div { display: flex; flex-direction: column; align-items: center; }
@@ -65,7 +65,7 @@
 .bchar.sleep .zz { display: block; }
 @keyframes bzz { 0% { opacity: 0; transform: translate(0, 8px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -18px); } }
 /* name and status over the head */
-.bchar .btag { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; z-index: 9; pointer-events: none; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+.bchar .btag { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap; z-index: 9; pointer-events: none; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; }
 .bchar .btag b { display: flex; align-items: center; gap: 5px; background: rgba(255, 255, 255, .93); color: #3b3346; border: 1.5px solid color-mix(in srgb, var(--c) 55%, #fff); border-radius: 999px; padding: 1px 9px 1px 6px; font-weight: 700; font-size: 12px; line-height: 1.45; box-shadow: 0 1px 3px rgba(40, 30, 60, .18); }
 .bchar .btag b::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
 .bchar .btag i { font-weight: 500; font-size: 11px; line-height: 1.5; font-style: normal; color: #5d5470; background: rgba(255, 255, 255, .78); border-radius: 999px; padding: 0 8px; box-shadow: 0 1px 2px rgba(40, 30, 60, .12); }
